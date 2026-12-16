@@ -1,0 +1,14 @@
+{
+  "name": "Stintlab",
+  "short_name": "Stintlab",
+  "description": "Compares iRacing test stints across cars from .ibt telemetry files.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171513",
+  "theme_color": "#171513",
+  "icons": [
+    { "src": "icon.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

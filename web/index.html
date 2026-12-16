@@ -6,6 +6,9 @@
 <title>Stintlab</title>
 <meta name="claude:search" content="Stintlab: ein deutsch- und englischsprachiges Werkzeug, das bis zu 25 iRacing-Telemetriedateien (.ibt) aus Teststints verschiedener Autos einliest und nach festen Regeln vergleicht. Es filtert In-/Outlaps und Ausreißer, prüft Wetter- und Streckenbedingungen jeder Datei, berechnet Pace, Konstanz, Reifenabbau, Sprit, Kurvenstärken und Topspeed und simuliert Sprint- und Endurance-Events mit eigenen Tankgrößen. Kompakte Seite mit Empfehlung oben und aufklappbaren Schritten; ähnlich einer Renningenieur-Auswertung.">
 <link href="fonts/fonts.css" rel="stylesheet">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#171513">
 <script>
 // Desktop app (serves this page from https://app.stintlab/): add its host bridge and styles.
 // desktop.js follows at the end of <body>. In a browser nothing extra is loaded.
@@ -1504,6 +1507,11 @@ dl = window.desktop?.downloads || null;
 if (!dl) (async () => { try { dl = await window.claude?.use?.('downloads') || null; } catch (e) { dl = null; } })();
 }
 </script>
-<script>if (window.desktop) document.write('<script src="desktop.js"><\/script>');</script>
+<script>
+if (window.desktop) document.write('<script src="desktop.js"><\/script>');
+// web version: keep the page, font and jsPDF for offline use (sw.js). The desktop app has them built in.
+else if ('serviceWorker' in navigator && window.isSecureContext && location.origin !== 'https://app.stintlab')
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
 </body>
 </html>

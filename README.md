@@ -2,16 +2,28 @@
 
 Stintlab compares iRacing test stints across cars. Load the telemetry files (`.ibt`) from your test runs and it shows you which car is fastest over a whole stint, not only over one lap. It also runs a simple race simulation for sprint and endurance events.
 
-Stintlab comes in two versions that run the same analysis page:
+Stintlab comes in two versions: a **web version** at [timshi97.github.io/stintlab](https://timshi97.github.io/stintlab/) and a **Windows desktop app**. Both run the same page, so the analysis and results are identical. Both work offline, read your files only on your own device and never upload them. The interface is in German and English.
+
+## Web or desktop?
+
+The desktop app adds a telemetry library and native Windows dialogs. Everything else is the same.
 
 | | Web | Desktop |
 |---|---|---|
-| Where | [timshi97.github.io/stintlab](https://timshi97.github.io/stintlab/) | Windows app (`Stintlab.exe`) |
-| Source | [`web/`](web/) | [`desktop/`](desktop/) |
-| Loading files | Drag and drop, or pick files | Also a telemetry library that lists every `.ibt` in your iRacing telemetry folder |
-| Internet | Needed to open the page | Not needed |
+| **Analysis, results, PDF report** | Same | Same |
+| **Runs on** | Any modern browser, on any system | Windows 10/11 with the WebView2 runtime (part of Windows 11) |
+| **Getting it** | Open the link. Chrome and Edge can also install it as an app. | Build `Stintlab.exe` from [`desktop/`](desktop/) (one self-contained file, about 48 MB) |
+| **Offline** | Yes, after the first visit: a service worker keeps the page, font and PDF library | Yes, always: everything is built into the `.exe` |
+| **Updates** | Automatic, the next time you open it online | Build a new `.exe` |
+| **Loading files** | Drag and drop onto the drop zone, or pick files | The same, plus drag and drop anywhere on the window |
+| **Telemetry library** | – | Lists every `.ibt` in your iRacing telemetry folder with car, track, recording time, duration and size. Filter by text or track, select several, load with one click. New recordings appear automatically. |
+| **Open with / command line** | – | `.ibt` and session files passed to `Stintlab.exe` load at startup |
+| **Keyboard** | – | Ctrl+O opens the library |
+| **Saving PDF and sessions** | Browser download, usually to the Downloads folder | Windows Save dialog that remembers the last folder |
+| **Where settings live** | In the browser (per browser and device) | `%LOCALAPPDATA%\Stintlab\WebView2` (analysis settings) and `%APPDATA%\Stintlab\config.json` (folder, window position) |
+| **Which files it can read** | Only files you pick or drop | `.ibt` files in the telemetry folder, plus files you pick, drop or pass on the command line |
 
-Files are only read on your own device and are never uploaded. The interface is in German and English.
+Choose **web** to try Stintlab, to use it on another computer, or when you can't install software. Choose **desktop** when you test often: the library saves hunting through the telemetry folder for the right files.
 
 ## Features
 
@@ -37,10 +49,11 @@ Files are only read on your own device and are never uploaded. The interface is 
 | Path | Contents |
 |---|---|
 | `web/` | The page shared by both versions: `index.html` (no build step), the bundled font (`fonts/`) and jsPDF (`lib/`). Pushes to `main` that change `web/` publish it to GitHub Pages. |
+| `web/sw.js`, `web/manifest.webmanifest` | Web version only: offline cache and app install. If the page starts using a new file, add it to `FILES` in `sw.js`. |
 | `desktop/` | The Windows app: WinForms + WebView2 (.NET 10). It embeds the page from `web/` at build time and adds only the desktop parts (host bridge, telemetry library). See [`desktop/README.md`](desktop/README.md). |
 | `.github/workflows/pages.yml` | Deploys `web/` to GitHub Pages. |
 
 ## Tech
 
-- **Web:** plain HTML, CSS and JavaScript, with the Schibsted Grotesk font and [jsPDF](https://github.com/parallax/jsPDF) + jsPDF-AutoTable bundled, so it loads nothing from other sites.
+- **Web:** plain HTML, CSS and JavaScript, with the Schibsted Grotesk font and [jsPDF](https://github.com/parallax/jsPDF) + jsPDF-AutoTable bundled, so it loads nothing from other sites. A service worker caches these files for offline use.
 - **Desktop:** .NET 10 WinForms hosting the same page in Microsoft Edge WebView2.

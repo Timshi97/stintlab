@@ -26,7 +26,8 @@ So a change to the web version is in the next desktop build, with nothing to cop
 The page adds the desktop parts only when it is served by the app:
 
 - In `<head>`, if the origin is `https://app.stintlab`, it loads `desktop.css` and `bridge.js` (which defines `window.desktop`).
-- At the end of `<body>`, if `window.desktop` exists, it loads `desktop.js`.
+- At the end of `<body>`, if `window.desktop` exists, it loads `desktop.js`. Otherwise (browser) it registers
+  the offline service worker `sw.js`, which the app doesn't need because every file is embedded.
 - `window.SL` exposes what `desktop.js` needs (`loadFiles`, `render`, `files`, …) and two hooks it fills in:
   `SL.openLibrary` (the *Dateien laden* button) and `SL.onRender` (called after every render).
 - Downloads use `window.desktop.downloads` (native save dialog) when it exists.
