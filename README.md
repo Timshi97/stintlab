@@ -2,28 +2,45 @@
 
 Stintlab compares iRacing test stints across cars. Load the telemetry files (`.ibt`) from your test runs and it shows you which car is fastest over a whole stint, not only over one lap. It also runs a simple race simulation for sprint and endurance events.
 
-Stintlab is a single HTML page. Your files are read in your browser and are never uploaded. The interface is in German and English.
+Stintlab comes in two versions that run the same analysis page:
+
+| | Web | Desktop |
+|---|---|---|
+| Where | [timshi97.github.io/stintlab](https://timshi97.github.io/stintlab/) | Windows app (`Stintlab.exe`) |
+| Source | [`web/`](web/) | [`desktop/`](desktop/) |
+| Loading files | Drag and drop, or pick files | Also a telemetry library that lists every `.ibt` in your iRacing telemetry folder |
+| Offline | Needs internet for the font and the PDF library | Works fully offline |
+
+Files are only read on your own device and are never uploaded. The interface is in German and English.
 
 ## Features
 
-- **Up to 25 `.ibt` files at once.** Drag them onto the page or pick them by tapping. Give each run a free name, such as "Cadillac setup B".
+- **Up to 25 `.ibt` files at once.** Give each run a free name, such as "Cadillac setup B".
 - **Lap filtering by fixed rules.** Removes in- and outlaps, the first flying lap, laps with incidents or off-tracks, and outliers slower than the median plus a threshold you set. You can also drop laps that are too fast.
 - **Comparability check.** Compares weather and track conditions between files so you only compare like with like.
 - **Pace and consistency.** Lap times over the stint with a trend line, the fastest lap, a theoretical best lap from 20 mini sectors, and tyre degradation per stint lap.
 - **Strengths and weaknesses.** Finds the corners automatically and shows apex speed and time lost per corner for each car. Also shows top speed.
 - **Fuel and race plan.** Simulates sprint and endurance events using your race length, pit lane loss, and each car's tank size and refuel rate.
 - **Recommendation first.** The result is at the top of the page, and every analysis step below it can be expanded.
-- **Sessions and reports.** Save a session as `.json` and load it again later, or export a PDF report. Settings are remembered in your browser.
+- **Sessions and reports.** Save a session as `.json` and load it again later, or export a PDF report. Settings are remembered.
 
 ## Usage
 
-Open the [live site](https://timshi97.github.io/stintlab-web/) once GitHub Pages is turned on, or open `index.html` directly in a modern browser. Then:
-
 1. Drive test stints in iRacing with each car or setup you want to compare.
 2. End each stint in the pit stall, because iRacing only measures tyre wear there.
-3. Drop the `.ibt` files from your iRacing telemetry folder onto the page.
-4. Set the event and filter options, then read the recommendation.
+3. Open the web version, or start the desktop app.
+4. Load the `.ibt` files from your iRacing telemetry folder (usually `Documents\iRacing\telemetry`).
+5. Set the event and filter options, then read the recommendation.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `web/index.html` | The web version: one HTML file with no build step. Pushes to `main` that change `web/` publish it to GitHub Pages. |
+| `desktop/` | The Windows app: WinForms + WebView2 (.NET 10), which embeds a patched copy of the page. See [`desktop/README.md`](desktop/README.md) for building and for how to bring web changes over. |
+| `.github/workflows/pages.yml` | Deploys `web/` to GitHub Pages. |
 
 ## Tech
 
-Plain HTML, CSS and JavaScript in one file, with no build step. It loads the Schibsted Grotesk font from Google Fonts and [jsPDF](https://github.com/parallax/jsPDF) with jsPDF-AutoTable from cdnjs for the PDF export.
+- **Web:** plain HTML, CSS and JavaScript. It loads the Schibsted Grotesk font from Google Fonts and [jsPDF](https://github.com/parallax/jsPDF) with jsPDF-AutoTable from cdnjs for the PDF export.
+- **Desktop:** .NET 10 WinForms hosting the page in Microsoft Edge WebView2, with the font and jsPDF bundled.

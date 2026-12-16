@@ -1,0 +1,245 @@
+// Stintlab Desktop – telemetry library.
+// Lists the .ibt files of the configured telemetry folder (default Documents\iRacing\telemetry),
+// lets the user (multi-)select and load them. Files from anywhere else come in through the
+// drop zone, drag & drop onto the window or the "file from elsewhere" button.
+(() => {
+  const D = window.desktop, SL = window.SL;
+  if (!D || !SL) return; // plain browser: web version behaviour only
+  const $ = id => document.getElementById(id);
+  const { TX, esc } = SL;
+  const LOC = () => SL.lang === 'en' ? 'en-GB' : 'de-DE';
+
+  const st = { dir: '', exists: true, listed: false, files: [], sel: new Set(), q: '', track: '', anchor: null, busy: false };
+  let byPath = new Map();
+
+  // ---------- DOM ----------
+  $('drop').insertAdjacentHTML('beforebegin', `
+<section id="lib" aria-label="Telemetrie-Ordner" data-en-aria="Telemetry folder">
+ <div class="lib-head">
+  <div class="lib-title"><b data-en="Telemetry folder">Telemetrie-Ordner</b><span id="libDir" class="lib-path"></span></div>
+  <div class="lib-acts">
+   <button id="libChoose" class="sm" data-en="Change folder …">Ordner ändern …</button>
+   <button id="libOpen" class="sm" data-en="Open in Explorer">Im Explorer öffnen</button>
+   <button id="libRefresh" class="sm" data-en="Refresh">Aktualisieren</button>
+   <button id="libClose" class="sm" data-en="Close">Schließen</button>
+  </div>
+ </div>
+ <div class="lib-tools">
+  <input id="libQ" type="search" autocomplete="off" aria-label="Dateien filtern" data-en-aria="Filter files">
+  <select id="libTrack" aria-label="Strecke" data-en-aria="Track"></select>
+  <span id="libCount" class="lib-count"></span>
+ </div>
+ <div class="lib-list" id="libList">
+  <table>
+   <thead><tr><th class="c"><input id="libAll" type="checkbox" aria-label="Alle sichtbaren auswählen" data-en-aria="Select all visible"></th><th data-en="Car / file">Auto / Datei</th><th data-en="Track">Strecke</th><th data-en="Recorded">Aufnahme</th><th class="r" data-en="Duration">Dauer</th><th class="r" data-en="Size">Größe</th></tr></thead>
+   <tbody id="libBody"></tbody>
+  </table>
+ </div>
+ <div class="lib-foot">
+  <button id="libOther" class="sm" data-en="Add file from elsewhere …">Datei von woanders …</button>
+  <span id="libHint" class="lib-hint"></span>
+  <button id="libLoad" class="primary"></button>
+ </div>
+</section>`);
+  $('bPdf').insertAdjacentHTML('beforebegin', '<button id="bLib" data-en="Telemetry folder">Telemetrie-Ordner</button>');
+  document.body.insertAdjacentHTML('beforeend', '<dialog id="libDlg"></dialog>');
+  const lib = $('lib'), dlg = $('libDlg');
+
+  // ---------- formatting ----------
+  const fmtDate = ms => ms ? new Date(ms).toLocaleString(LOC(), { dateStyle: 'medium', timeStyle: 'short' }) : '–';
+  const fmtDur = s => {
+    if (!(s > 0)) return '–';
+    s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+  };
+  const fmtSize = b => (b / 1048576).toLocaleString(LOC(), { maximumFractionDigits: b < 10485760 ? 1 : 0 }) + ' MB';
+  const trackKey = f => f.track ? f.track + (f.trackCfg ? ' – ' + f.trackCfg : '') : '';
+  // same identity the page uses for its duplicate check (file name + size)
+  const isLoaded = f => SL.files.some(x => x.fileName === f.name && x.size === f.size);
+  const isBad = f => f.error === 'format' || f.error === 'short';
+  const isLive = f => Date.now() - f.mtime < 20000;
+  const selectable = f => !isLoaded(f) && !isBad(f);
+  const libVisible = () => document.body.classList.contains('empty') || dlg.open;
+
+  function visible() {
+    const words = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return st.files.filter(f => (!st.track || trackKey(f) === st.track) &&
+      words.every(w => ((f.car || '') + ' ' + trackKey(f) + ' ' + f.name).toLowerCase().includes(w)));
+  }
+
+  // ---------- render ----------
+  const emptyRow = t => `<tr class="lib-empty"><td colspan="6">${esc(t)}</td></tr>`;
+  function rowHTML(f) {
+    const loaded = isLoaded(f), bad = isBad(f), sel = st.sel.has(f.path);
+    const cls = [loaded && 'loaded', bad && 'bad', sel && 'sel'].filter(Boolean).join(' ');
+    const tag = loaded ? `<span class="tag done">${TX('geladen', 'loaded')}</span>`
+      : bad ? `<span class="tag">${TX('keine Telemetrie', 'not telemetry')}</span>`
+      : isLive(f) ? `<span class="tag live">${TX('wird geschrieben', 'being written')}</span>` : '';
+    const title = f.car || f.name;
+    return `<tr data-p="${esc(f.path)}" class="${cls}" title="${esc(f.path)}">` +
+      `<td class="c"><input type="checkbox"${sel ? ' checked' : ''}${loaded || bad ? ' disabled' : ''} aria-label="${esc(title + ' ' + fmtDate(f.date || f.mtime))}"></td>` +
+      `<td>${esc(title)}${tag}<small>${esc(f.name)}</small></td>` +
+      `<td>${esc(trackKey(f) || '–')}</td>` +
+      `<td>${fmtDate(f.date || f.mtime)}</td>` +
+      `<td class="r num">${fmtDur(f.duration)}</td>` +
+      `<td class="r num">${fmtSize(f.size)}</td></tr>`;
+  }
+
+  function renderLib() {
+    $('libDir').textContent = st.dir || '–';
+    $('libDir').title = st.dir;
+    $('libQ').placeholder = TX('Filtern: Auto, Strecke, Dateiname …', 'Filter: car, track, file name …');
+
+    const tracks = [...new Set(st.files.map(trackKey).filter(Boolean))].sort((a, b) => a.localeCompare(b, LOC()));
+    if (st.track && !tracks.includes(st.track)) st.track = '';
+    $('libTrack').innerHTML = `<option value="">${TX('Alle Strecken', 'All tracks')}</option>` +
+      tracks.map(t => `<option${t === st.track ? ' selected' : ''}>${esc(t)}</option>`).join('');
+
+    for (const p of [...st.sel]) { const f = byPath.get(p); if (!f || !selectable(f)) st.sel.delete(p); }
+
+    const vis = visible();
+    $('libBody').innerHTML =
+      !st.listed ? emptyRow(TX('Lese Ordner …', 'Reading folder …'))
+      : !st.exists ? emptyRow(TX('Ordner nicht gefunden. Wähle den iRacing-Telemetrie-Ordner (normalerweise Dokumente\\iRacing\\telemetry) oder lade eine Datei von woanders.',
+        'Folder not found. Choose the iRacing telemetry folder (usually Documents\\iRacing\\telemetry) or add a file from elsewhere.'))
+      : !st.files.length ? emptyRow(TX('Keine .ibt-Dateien in diesem Ordner. In iRacing startet und stoppt Alt+L die Telemetrie-Aufnahme.',
+        'No .ibt files in this folder. In iRacing, Alt+L starts and stops telemetry recording.'))
+      : !vis.length ? emptyRow(TX('Keine Datei passt zum Filter.', 'No file matches the filter.'))
+      : vis.map(rowHTML).join('');
+    $('libCount').textContent = (vis.length !== st.files.length ? vis.length + ' / ' : '') + st.files.length + TX(' Dateien', ' files');
+    syncControls(vis);
+  }
+
+  // header checkbox, load button and hint
+  function syncControls(vis = visible()) {
+    const sv = vis.filter(selectable), n = sv.filter(f => st.sel.has(f.path)).length;
+    const all = $('libAll');
+    all.disabled = !sv.length;
+    all.checked = sv.length > 0 && n === sv.length;
+    all.indeterminate = n > 0 && n < sv.length;
+
+    const k = st.sel.size, free = SL.MAXF - SL.files.length, b = $('libLoad'), h = $('libHint');
+    b.textContent = k ? TX(k === 1 ? '1 Datei laden' : k + ' Dateien laden', k === 1 ? 'Load 1 file' : 'Load ' + k + ' files') : TX('Auswahl laden', 'Load selection');
+    b.disabled = !k || k > free || st.busy;
+    h.className = 'lib-hint' + (k > free ? ' w' : '');
+    h.textContent = k > free
+      ? TX('Höchstens ' + Math.max(free, 0) + ' weitere – maximal ' + SL.MAXF + ' Dateien.', 'At most ' + Math.max(free, 0) + ' more – maximum ' + SL.MAXF + ' files.')
+      : TX('Klick wählt aus · Umschalt+Klick wählt einen Bereich · Doppelklick lädt sofort', 'Click selects · Shift+click selects a range · double-click loads at once');
+  }
+
+  function setSel(path, on) {
+    if (on) st.sel.add(path); else st.sel.delete(path);
+    const tr = $('libBody').querySelector(`tr[data-p="${CSS.escape(path)}"]`);
+    if (tr) { tr.classList.toggle('sel', on); tr.querySelector('input').checked = on; }
+  }
+
+  // ---------- data ----------
+  let refreshing = null;
+  function refresh() {
+    return refreshing ||= (async () => {
+      try {
+        const r = await D.call('listFolder');
+        st.dir = r.dir; st.exists = r.exists; st.files = r.files || [];
+        byPath = new Map(st.files.map(f => [f.path, f]));
+      } catch (e) { SL.msg(e.message); }
+      finally { st.listed = true; refreshing = null; renderLib(); }
+    })();
+  }
+
+  async function loadPaths(paths) {
+    const items = paths.map(p => byPath.get(p)).filter(f => f && selectable(f));
+    if (st.busy || !items.length) return;
+    st.busy = true; syncControls();
+    if (dlg.open) dlg.close();
+    try { await SL.loadFiles(items.map(D.diskFile)); }
+    finally { st.busy = false; for (const f of items) st.sel.delete(f.path); renderLib(); }
+  }
+
+  // ---------- library as dialog (once files are loaded) ----------
+  function openLibrary() {
+    if (!document.body.classList.contains('empty')) {
+      dlg.append(lib);
+      if (!dlg.open) dlg.showModal();
+    }
+    refresh();
+    $('libQ').focus();
+  }
+  dlg.addEventListener('close', () => $('drop').before(lib));
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); // backdrop
+
+  // ---------- events ----------
+  $('libBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-p]'); if (!tr) return;
+    const f = byPath.get(tr.dataset.p); if (!f || !selectable(f)) return;
+    const on = e.target.matches('input') ? e.target.checked : !st.sel.has(f.path);
+    if (e.shiftKey && st.anchor && byPath.has(st.anchor)) {
+      const vis = visible(), a = vis.findIndex(x => x.path === st.anchor), b = vis.findIndex(x => x.path === f.path);
+      if (a >= 0 && b >= 0) for (const x of vis.slice(Math.min(a, b), Math.max(a, b) + 1)) if (selectable(x)) setSel(x.path, on);
+    } else setSel(f.path, on);
+    st.anchor = f.path;
+    syncControls();
+  });
+  $('libBody').addEventListener('dblclick', e => {
+    const tr = e.target.closest('tr[data-p]'); if (!tr || e.target.matches('input')) return;
+    loadPaths([tr.dataset.p]);
+  });
+  $('libAll').addEventListener('change', e => {
+    for (const f of visible()) if (selectable(f)) setSel(f.path, e.target.checked);
+    syncControls();
+  });
+  $('libList').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && st.sel.size && !$('libLoad').disabled) { e.preventDefault(); loadPaths([...st.sel]); }
+  });
+  $('libQ').addEventListener('input', e => { st.q = e.target.value; renderLib(); });
+  $('libQ').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && st.sel.size && !$('libLoad').disabled) { e.preventDefault(); loadPaths([...st.sel]); }
+  });
+  $('libTrack').addEventListener('change', e => { st.track = e.target.value; renderLib(); });
+  $('libLoad').addEventListener('click', () => loadPaths([...st.sel]));
+  $('libRefresh').addEventListener('click', () => refresh());
+  $('libOpen').addEventListener('click', () => D.call('openFolder').catch(e => SL.msg(e.message)));
+  $('libClose').addEventListener('click', () => dlg.close());
+  $('libChoose').addEventListener('click', async () => {
+    try {
+      const dir = await D.call('chooseFolder');
+      if (!dir) return;
+      st.dir = dir; st.listed = false; st.sel.clear(); st.track = ''; renderLib();
+      await refresh();
+      SL.msg(TX('Telemetrie-Ordner: ', 'Telemetry folder: ') + dir);
+    } catch (e) { SL.msg(e.message); }
+  });
+  // any file from anywhere: the page's own file input (native Windows dialog, .ibt and .json)
+  $('libOther').addEventListener('click', () => { if (dlg.open) dlg.close(); $('file').click(); });
+  $('bLib').addEventListener('click', openLibrary);
+
+  // drop files anywhere on the window (the drop zone handles its own drops)
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files.length) { if (dlg.open) dlg.close(); SL.loadFiles(e.dataTransfer.files); }
+  });
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openLibrary(); }
+  });
+
+  // new / finished recordings in the telemetry folder
+  D.on('folderChanged', () => { if (libVisible()) refresh(); else st.listed && (st.stale = true); });
+  const obs = new MutationObserver(() => { if (st.stale && libVisible()) { st.stale = false; refresh(); } });
+  obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+  SL.onRender = renderLib; // after every page render: loaded markers, file limit
+  SL.openLibrary = openLibrary;
+  SL.applyLang();
+  renderLib();
+
+  (async () => {
+    try {
+      const init = await D.call('init');
+      st.dir = init.telemetryDir; renderLib();
+      // files passed on the command line ("Open with" / file association)
+      if (init.startup && init.startup.length) SL.loadFiles(init.startup.map(D.diskFile));
+    } catch (e) { SL.msg(e.message); }
+    refresh();
+  })();
+})();

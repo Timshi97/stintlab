@@ -1,0 +1,52 @@
+/* Stintlab Desktop – telemetry library (folder browser) */
+#lib{background:var(--panel);color:var(--ink);border-radius:6px;display:flex;flex-direction:column;min-height:0;text-align:left}
+#lib .lib-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 14px 8px}
+#lib .lib-title{display:flex;flex-direction:column;margin-right:auto;min-width:0;flex:1 1 260px}
+#lib .lib-title b{font-size:16px}
+#lib .lib-path{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+#lib .lib-acts{display:flex;gap:6px;flex-wrap:wrap}
+#lib .lib-tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:0 14px 8px}
+#lib .lib-tools input[type=search]{flex:1 1 220px;min-height:36px;padding:0 10px;border:1px solid var(--rule);background:var(--panel);border-radius:4px;font-size:14px}
+#lib .lib-tools select{min-height:36px;font-size:14px;max-width:22em}
+#lib .lib-count{font-size:13px;color:var(--mute);margin-left:auto}
+#lib .lib-list{overflow:auto;max-height:min(52vh,560px);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+#lib table{font-size:14px}
+#lib thead th{position:sticky;top:0;background:var(--panel);z-index:1;text-align:left;font-size:12.5px;color:var(--mute);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+#lib td{padding:5px 8px;border-bottom:1px solid var(--rule);white-space:nowrap;vertical-align:middle}
+#lib th.r,#lib td.r{text-align:right}
+#lib th.c,#lib td.c{width:34px;text-align:center;padding-right:0}
+#lib td small{display:block;font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;max-width:34em}
+#lib tbody tr{cursor:pointer;user-select:none}
+#lib tbody tr:hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+#lib tbody tr.sel td{background:color-mix(in srgb,var(--acc) 13%,transparent)}
+#lib tbody tr.loaded{cursor:default}
+#lib tbody tr.loaded td{color:var(--mute)}
+#lib tbody tr.bad td{color:var(--mute)}
+#lib .tag{display:inline-block;font-size:11px;font-weight:700;border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-left:6px;vertical-align:1px}
+#lib .tag.live{color:var(--warnc)}
+#lib .tag.done{color:var(--okc)}
+#lib .lib-empty td{white-space:normal;text-align:center;padding:28px 12px;color:var(--mute);cursor:default}
+#lib .lib-foot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px 12px}
+#lib .lib-hint{font-size:13px;color:var(--mute);margin-right:auto}
+#lib .lib-hint.w{color:var(--warnc);font-weight:700}
+#lib button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+#lib button:disabled{opacity:.45;cursor:default}
+#lib #libClose{display:none}
+
+/* inside the dark header: restore normal button colours */
+#top #lib button{border-color:var(--ink);color:var(--ink)}
+#top #lib button.primary{border-color:var(--acc);color:#fff}
+
+/* empty start screen: library is the main element, drop zone becomes a strip */
+body.empty #top{grid-template-columns:minmax(0,1fr)}
+html body.empty #top .wrap{max-width:1080px}
+body.empty #top #drop{min-height:64px;font-size:15px;flex-direction:row;flex-wrap:wrap}
+body:not(.empty) #top #lib{display:none}
+body.empty #bLib{display:none}
+
+/* library as dialog once files are loaded */
+#libDlg{width:min(1120px,94vw);max-height:92vh;padding:0;border:0;border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#libDlg::backdrop{background:rgba(0,0,0,.5)}
+#libDlg #lib{max-height:92vh}
+#libDlg #lib .lib-list{max-height:calc(92vh - 190px)}
+#libDlg #libClose{display:inline-block}
