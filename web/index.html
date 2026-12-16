@@ -414,30 +414,31 @@ const msg = t => { $('msg').textContent = t; };
 const isLoaded = (name, size) => files.some(f => f.fileName === name && f.size === size);
 // ---------- parsing in a background worker, so big files don't freeze the page ----------
 // The worker runs the same shared.js + core.js as the page (fetched and joined, no copy).
-// If a worker can't be started (e.g. page opened from disk), files are parsed on the page.
+// If a worker can't be started (e.g. page opened from disk) or fails at any time, files are parsed on the page.
+// Its error handler is there from the moment it is created, so a worker that fails to start is never waited on.
 let workerP = null, jobId = 0;
+const jobs = new Map(); // job id → resolve; null means "parse on the page"
 function getWorker() {
   return workerP ||= Promise.all(['shared.js', 'core.js'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.text(); })))
-    .then(src => new Worker(URL.createObjectURL(new Blob([src.join('\n;\n') + `
+    .then(src => {
+      const w = new Worker(URL.createObjectURL(new Blob([src.join('\n;\n') + `
 self.onmessage = e => {
   const { id, buf, name, lang } = e.data;
   SLShared.setLang(lang);
   try { self.postMessage({ id, file: SLCore.extractFile(buf, name) }); }
   catch (err) { self.postMessage({ id, error: err.message }); }
-};`], { type: 'text/javascript' }))))
+};`], { type: 'text/javascript' })));
+      w.onmessage = e => { const res = jobs.get(e.data.id); if (res) { jobs.delete(e.data.id); res(e.data); } };
+      w.onerror = e => { e.preventDefault(); w.dead = true; workerP = Promise.resolve(null); for (const res of jobs.values()) res(null); jobs.clear(); };
+      return w;
+    })
     .catch(() => null);
 }
 async function parseFile(file) {
   const w = await getWorker();
   if (w) {
     const buf = await file.arrayBuffer(), id = ++jobId;
-    const r = await new Promise(res => {
-      const done = v => { w.removeEventListener('message', on); w.removeEventListener('error', broken); res(v); };
-      const on = e => { if (e.data.id === id) done(e.data); };
-      const broken = e => { e.preventDefault(); workerP = Promise.resolve(null); done(null); }; // fall back below
-      w.addEventListener('message', on); w.addEventListener('error', broken);
-      w.postMessage({ id, buf, name: file.name, lang: SH.lang }, [buf]);
-    });
+    const r = w.dead ? null : await new Promise(res => { jobs.set(id, res); w.postMessage({ id, buf, name: file.name, lang: SH.lang }, [buf]); });
     if (r) { if (r.error) throw new Error(r.error); return r.file; }
   }
   return extractFile(await file.arrayBuffer(), file.name);
@@ -553,12 +554,16 @@ function showStored() {
   const s = stored, el = $('saved');
   el.hidden = !s || files.length > 0;
   if (s) el.innerHTML = `<span><b>${TX('Gespeicherte Session', 'Stored session')}</b><small>${esc([s.track, s.n + ' Session' + (s.n === 1 ? '' : 's'), s.cars + TX(s.cars === 1 ? ' Auto' : ' Autos', s.cars === 1 ? ' car' : ' cars'), whenText(s.at)].filter(Boolean).join(' · '))}</small></span><button id="bRestore" class="sm">${TX('Wiederherstellen', 'Restore')}</button><button id="bForget2" class="sm">${TX('Löschen', 'Delete')}</button>`;
-  $('autoT').textContent = !files.length ? '' : stored ? TX('Automatisch gespeichert · ', 'Stored automatically · ') + whenText(stored.at) : TX('Wird automatisch gespeichert.', 'Stored automatically.');
+  $('autoT').textContent = !files.length ? '' : !ready ? TX('Automatisches Speichern ist hier nicht verfügbar.', 'Automatic storage is not available here.') : stored ? TX('Automatisch gespeichert · ', 'Stored automatically · ') + whenText(stored.at) : TX('Wird automatisch gespeichert.', 'Stored automatically.');
   $('bForget').hidden = !stored;
 }
 async function restoreStored(auto) {
-  let o = null;
-  try { o = await Promise.race([DB.get(), new Promise(r => setTimeout(() => r(null), 3000))]); } catch (e) {} // storage blocked: start empty
+  // Autosave starts only once the stored copy was read, so a slow read can never be overwritten by a new
+  // session. A slow read only stops hiding the start screen after 3 s; a failed read leaves autosave off.
+  let o = null, ok = true;
+  const slow = setTimeout(() => document.body.classList.remove('wait'), 3000);
+  try { o = await DB.get(); } catch (e) { ok = false; }
+  clearTimeout(slow);
   stored = storedInfo(o);
   if (stored && !files.length) {
     try {
@@ -566,7 +571,7 @@ async function restoreStored(auto) {
       msg((auto ? TX('Letzte Session wiederhergestellt', 'Last session restored') : TX('Session wiederhergestellt', 'Session restored')) + ' (' + whenText(stored.at) + ').');
     } catch (e) { msg(TX('Gespeicherte Session konnte nicht geladen werden.', 'The stored session could not be loaded.')); }
   }
-  ready = true; document.body.classList.remove('wait'); render();
+  ready = ready || ok; document.body.classList.remove('wait'); render();
 }
 async function forgetStored() {
   if (!confirm(TX('Gespeicherte Session löschen?', 'Delete the stored session?') + (files.length ? TX(' Die geladenen Dateien werden geschlossen.', ' The loaded files are closed.') : '') + TX(' Exportierte .json-Dateien bleiben erhalten.', ' Exported .json files are kept.'))) return;
@@ -678,10 +683,15 @@ function renderVerdict() {
   V = verdict();
   const el = $('vEvent'), R = EV.s;
   const kind = `<div class="kind">${esc(eventLabel())}</div>`;
-  if (!V) { el.innerHTML = kind + '<div class="win" style="color:var(--mute)">' + TX('Zu wenig Daten', 'Not enough data') + '</div>'; return; }
   const issue = t => `<p class="issue">${esc(t)}</p>`;
+  // cars with a pace model that decide() could not race: no race length, or one tank does not cover a lap plus the reserve
+  const left = A.cars.filter(c => Number.isFinite(c.a) && !(V && V.res.some(r => r.c === c)));
+  const leftWarn = !left.length ? '' : issue(TX('Nicht berechnet: ', 'Not calculated: ') + left.map(c => c.f.label).join(', ') + ' – ' + (!(R.min > 0)
+    ? TX('Renndauer fehlt (Schritt 2).', 'race length missing (step 2).')
+    : TX('ein voller Tank reicht nicht für eine Runde plus Spritreserve. Tank oder Reserve in Schritt 2 prüfen.', 'a full tank does not cover one lap plus the fuel reserve. Check tank or reserve in step 2.')));
+  if (!V) { el.innerHTML = kind + '<div class="win" style="color:var(--mute)">' + TX('Zu wenig Daten', 'Not enough data') + '</div>' + leftWarn; return; }
   const noFuel = V.res.filter(r => !r.plan);
-  const warn = (A.issues.length ? issue(TX('Unterschiedlich', 'Different') + ': ' + A.issues.join(', ') + ' – ' + TX('siehe Schritt 3', 'see step 3') + '.') : '') +
+  const warn = leftWarn + (A.issues.length ? issue(TX('Unterschiedlich', 'Different') + ': ' + A.issues.join(', ') + ' – ' + TX('siehe Schritt 3', 'see step 3') + '.') : '') +
     (noFuel.length ? issue(TX('Verbrauch fehlt bei ', 'Fuel use missing for ') + noFuel.map(r => r.c.f.label).join(', ') + TX(' – ohne Boxenstopps gerechnet, das Ergebnis ist zu günstig.', ' – calculated without pit stops, so the result is too optimistic.')) : '');
   const w = V.win, maxGap = Math.max(...V.res.map(r => r.gap), 1);
   const rows = V.res.map(r => `<div class="row"><span>${swatch(r.c.f.slot)}${r === w ? '<b>' + esc(r.c.f.label) + '</b>' : esc(r.c.f.label)}</span>

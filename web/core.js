@@ -239,19 +239,26 @@ function extractFile(buf, fileName) {
       tyre: l.nTy ? { t: l.tyT ? l.tyT.map(v => +(v / l.nTy).toFixed(1)) : null, p: l.tyP ? l.tyP.map(v => +(v / l.nTy).toFixed(1)) : null } : null
     };
   });
-  // a tyre channel that never changes is not live (some cars or builds fill it only in the pits): drop it
-  for (const k of ['t', 'p']) {
-    const ls = out.filter(l => l.tyre && l.tyre[k]), s0 = ls.length ? String(ls[0].tyre[k]) : '';
-    if (ls.length > 1 && ls.every(l => String(l.tyre[k]) === s0)) for (const l of ls) l.tyre[k] = null;
-  }
-  for (const l of out) if (l.tyre && !l.tyre.t && !l.tyre.p) l.tyre = null;
   assignStints(out);
+  dropStaticTyres(out);
   const stints = stintWear(out, wearSnaps);
   return {
     fileName, car: meta.car, track: meta.track, trackCfg: meta.trackCfg, trackId: meta.trackId, trackLenKm: meta.trackLenKm,
     sessionType: meta.sessionType, tankL: meta.tankL, tread: meta.tread || null, cond: meta.cond,
     date: h.startDate > 0 ? h.startDate * 1000 : null, laps: out, stints, hasWear
   };
+}
+
+// A tyre channel that does not change from lap to lap within a stint is not live: some cars or builds fill it
+// only in the pits, so it jumps at a stop and stays put on track. Drop it unless it changes within some stint.
+function dropStaticTyres(laps) {
+  for (const k of ['t', 'p']) {
+    const st = new Map();
+    for (const l of laps) if (l.stint > 0 && l.tyre && l.tyre[k]) { if (!st.has(l.stint)) st.set(l.stint, []); st.get(l.stint).push(String(l.tyre[k])); }
+    const multi = [...st.values()].filter(v => v.length > 1);
+    if (multi.length && !multi.some(v => v.some(x => x !== v[0]))) for (const l of laps) if (l.tyre) l.tyre[k] = null;
+  }
+  for (const l of laps) if (l.tyre && !l.tyre.t && !l.tyre.p) l.tyre = null;
 }
 
 function fillGaps(a) {

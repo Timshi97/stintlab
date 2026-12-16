@@ -223,10 +223,11 @@
     const tr = e.target.closest('tr[data-p]'); if (!tr) return;
     const f = byPath.get(tr.dataset.p); if (!f || !selectable(f)) return;
     const on = e.target.matches('input') ? e.target.checked : !st.sel.has(f.path);
-    if (e.shiftKey && st.anchor && byPath.has(st.anchor)) {
-      const vis = shown(), a = vis.findIndex(x => x.path === st.anchor), b = vis.findIndex(x => x.path === f.path);
-      if (a >= 0 && b >= 0) for (const x of vis.slice(Math.min(a, b), Math.max(a, b) + 1)) if (selectable(x)) setSel(x.path, on);
-    } else setSel(f.path, on);
+    // Shift+click: the range between the anchor and this file, as shown; an anchor in a group that is closed
+    // now (or filtered out) gives no range, then only this file toggles
+    const vis = e.shiftKey && st.anchor ? shown() : [], a = vis.findIndex(x => x.path === st.anchor), b = vis.findIndex(x => x.path === f.path);
+    if (a >= 0 && b >= 0) { for (const x of vis.slice(Math.min(a, b), Math.max(a, b) + 1)) if (selectable(x)) setSel(x.path, on); }
+    else setSel(f.path, on);
     st.anchor = f.path;
     syncControls();
   });

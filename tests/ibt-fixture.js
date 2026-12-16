@@ -3,7 +3,8 @@
 // Runs in Node (module.exports) and in the browser (window.IbtFixture).
 (() => {
   // laps: lap times in s; fuelPerLap: litres; pitLaps: indexes of laps driven through the pit lane.
-  // tyres: add carcass temperatures and hot pressures (psi) that rise by 1 °C and 0.5 psi per lap.
+  // tyres: add carcass temperatures and hot pressures (psi) that rise by 1 °C and 0.5 psi per lap;
+  // tyres = 'pit': the values change only at a pit stop (+10 °C, +5 psi per stop), as a pit-only channel does.
   // The car starts just before the line on a flying lap.
   function buildIbt({ laps, pitLaps = [], fuelPerLap = 3, fuel0 = 90, trackKm = 4, car = 'Test Car GTP', tankL = 100, tick = 20, tyres = false }) {
     const yaml = [
@@ -23,7 +24,8 @@
     }
     const BUF = tyres ? 96 : 32, dt = 1 / tick;
     // temperature: 80 °C + 1 per lap, +2 at L, -2 at R, rear tyres 5 °C hotter; pressure 25 psi + 0.5 per lap
-    const tyreT = (lap, ci, si) => 80 + Math.max(lap, 0) + (1 - si) * 2 + (ci >= 2 ? 5 : 0), tyreP = lap => 25 + 0.5 * Math.max(lap, 0);
+    const step = lap => tyres === 'pit' ? pitLaps.filter(p => p <= lap).length * 10 : Math.max(lap, 0);
+    const tyreT = (lap, ci, si) => 80 + step(lap) + (1 - si) * 2 + (ci >= 2 ? 5 : 0), tyreP = lap => 25 + 0.5 * step(lap);
 
     // samples: lap index -1 is the bit before the first line crossing
     const rows = [];

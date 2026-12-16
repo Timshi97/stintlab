@@ -68,6 +68,14 @@ test('extractFile reads tyre temperatures and pressures per lap; analyze sums th
   assert.equal(C.analyze([group(C.extractFile(buildIbt({ laps: LAPS }), 'none.ibt'), 'B')], S).cars[0].tyre, null);
 });
 
+test('tyre channels that change only at a pit stop are not taken as live data', () => {
+  const f = C.extractFile(buildIbt({ laps: [90.4, 90.1, 90.3, 120, 90.2, 90.5, 90.3, 90.6], pitLaps: [3], tyres: 'pit' }), 'pit.ibt');
+  assert.equal(f.stints.length, 2);
+  assert.ok(f.laps.every(l => l.tyre === null), 'constant within each stint, different between stints');
+  const live = C.extractFile(buildIbt({ laps: [90.4, 90.1, 90.3, 120, 90.2, 90.5, 90.3, 90.6], pitLaps: [3], tyres: true }), 'live.ibt');
+  assert.ok(live.laps.filter(l => !l.pit).every(l => l.tyre && l.tyre.t && l.tyre.p));
+});
+
 test('car classes: GTP, GT3, GT4, other', () => {
   const k = ['Porsche 963 GTP', 'Ferrari 499P', 'Aston Martin Valkyrie', 'BMW M Hybrid V8', 'BMW M4 GT3', 'Porsche 911 GT3 R (992)', 'Porsche 911 GT3 Cup (992)', 'Porsche 718 Cayman GT4 Clubsport MR', 'Dallara P217', ''].map(SH.carClass);
   assert.deepEqual(k, [0, 0, 0, 0, 1, 1, 3, 2, 3, 3]);
