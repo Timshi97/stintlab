@@ -14,6 +14,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test
+        run: node --test tests/core.test.js
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -21,6 +26,8 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ github.ref_name }}'.TrimStart('v')
+          # version shown in the page and the PDF (the exe embeds web/ at build time)
+          (Get-Content web/shared.js -Raw).Replace('__STINTLAB_VERSION__', $version) | Set-Content web/shared.js -NoNewline
           ./desktop/publish.ps1 -Version $version
       - name: Publish release
         shell: pwsh

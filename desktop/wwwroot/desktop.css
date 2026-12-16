@@ -15,7 +15,19 @@
 #lib td{padding:5px 8px;border-bottom:1px solid var(--rule);white-space:nowrap;vertical-align:middle}
 #lib th.r,#lib td.r{text-align:right}
 #lib th.c,#lib td.c{width:34px;text-align:center;padding-right:0}
-#lib td small{display:block;font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;max-width:34em}
+#lib td.fn{max-width:34em;overflow:hidden;text-overflow:ellipsis}
+/* grouping: a heading per car class (GTP, GT3, GT4, other), then one per car */
+#lib tr.lib-cls td{background:var(--panel);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);padding:10px 8px 4px;border-bottom:2px solid var(--ink);cursor:default}
+#lib tr.lib-cls:hover td{background:var(--panel)}
+#lib tr.lib-grp td{background:color-mix(in srgb,var(--ink) 4%,transparent);padding-top:7px;padding-bottom:7px}
+#lib tr.lib-grp b{font-size:14.5px}
+#lib tr.lib-grp.off td{color:var(--mute)}
+#lib .lib-n{font-size:12.5px;color:var(--mute);margin-left:10px}
+#lib .lib-s{color:var(--ink);font-weight:700}
+/* a car heading is an expander: chevron right when collapsed, down when open */
+#lib button.lib-tg{min-height:30px;padding:0 4px 0 0;border:0;background:none;color:inherit;font:inherit;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+#lib button.lib-tg::before{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);margin:0 3px 0 1px}
+#lib tr.lib-grp.open button.lib-tg::before{transform:rotate(45deg);margin-top:-4px}
 #lib tbody tr{cursor:pointer;user-select:none}
 #lib tbody tr:hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 #lib tbody tr.sel td{background:color-mix(in srgb,var(--acc) 13%,transparent)}

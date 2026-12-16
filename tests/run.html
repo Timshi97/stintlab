@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stintlab tests</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;margin:20px}.pass{color:#1d7a35}.fail{color:#c8371e;font-weight:700}</style>
+</head>
+<body>
+<h1>Stintlab tests</h1>
+<p>The same tests CI runs with <code>node --test tests/*.test.js</code>. Serve the repository root with any local web server and open <code>tests/run.html</code>.</p>
+<ul id="out"></ul>
+<p id="sum"></p>
+<script>
+// minimal stand-ins for node:test and node:assert/strict
+const tests = [];
+globalThis.test = (name, fn) => tests.push({ name, fn });
+const fail = m => { throw new Error(m); };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+globalThis.assert = {
+  ok: (v, m) => v || fail(m || 'expected a true value'),
+  equal: (a, b, m) => Object.is(a, b) || fail((m ? m + ': ' : '') + 'expected ' + b + ', got ' + a),
+  deepEqual: (a, b, m) => same(a, b) || fail((m ? m + ': ' : '') + 'expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)),
+  throws: (fn, re) => { try { fn(); } catch (e) { if (re && !re.test(e.message)) fail('wrong error: ' + e.message); return; } fail('did not throw'); }
+};
+</script>
+<script src="../web/shared.js"></script>
+<script src="../web/core.js"></script>
+<script src="ibt-fixture.js"></script>
+<script src="core.test.js"></script>
+<script>
+(async () => {
+  let failed = 0;
+  for (const t of tests) {
+    const li = document.createElement('li');
+    try { await t.fn(); li.className = 'pass'; li.textContent = '✓ ' + t.name; }
+    catch (e) { failed++; li.className = 'fail'; li.textContent = '✕ ' + t.name + ' – ' + e.message; }
+    document.getElementById('out').append(li);
+  }
+  document.getElementById('sum').textContent = (tests.length - failed) + ' of ' + tests.length + ' passed';
+  document.title = failed ? 'FAIL' : 'PASS';
+})();
+</script>
+</body>
+</html>

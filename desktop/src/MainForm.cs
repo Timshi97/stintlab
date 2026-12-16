@@ -148,7 +148,8 @@ sealed class MainForm : Form
             foreach (var root in devRoots)
             {
                 var full = Path.GetFullPath(Path.Combine(root, rel));
-                if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full)) return File.OpenRead(full);
+                // read into memory: the file is closed at once, so it can be edited while the app runs
+                if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full)) return new MemoryStream(File.ReadAllBytes(full));
             }
             return null;
         }

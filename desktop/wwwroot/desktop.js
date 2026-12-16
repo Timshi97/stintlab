@@ -5,11 +5,10 @@
 (() => {
   const D = window.desktop, SL = window.SL;
   if (!D || !SL) return; // plain browser: web version behaviour only
-  const $ = id => document.getElementById(id);
-  const { TX, esc } = SL;
-  const LOC = () => SL.lang === 'en' ? 'en-GB' : 'de-DE';
+  // language, formatting and DOM helpers are shared with the page (web/shared.js)
+  const { $, TX, LOC, esc, mb, carClass, className, carOrder } = window.SLShared;
 
-  const st = { dir: '', exists: true, listed: false, files: [], sel: new Set(), q: '', track: '', anchor: null, busy: false };
+  const st = { dir: '', exists: true, listed: false, files: [], sel: new Set(), open: new Set(), q: '', track: '', anchor: null, busy: false };
   let byPath = new Map();
 
   // ---------- DOM ----------
@@ -31,7 +30,7 @@
  </div>
  <div class="lib-list" id="libList">
   <table>
-   <thead><tr><th class="c"><input id="libAll" type="checkbox" aria-label="Alle sichtbaren auswählen" data-en-aria="Select all visible"></th><th data-en="Car / file">Auto / Datei</th><th data-en="Track">Strecke</th><th data-en="Recorded">Aufnahme</th><th class="r" data-en="Duration">Dauer</th><th class="r" data-en="Size">Größe</th></tr></thead>
+   <thead><tr><th class="c"><input id="libAll" type="checkbox" aria-label="Alle sichtbaren auswählen" data-en-aria="Select all visible"></th><th data-en="File">Datei</th><th data-en="Track">Strecke</th><th data-en="Recorded">Aufnahme</th><th class="r" data-en="Duration">Dauer</th><th class="r" data-en="Size">Größe</th></tr></thead>
    <tbody id="libBody"></tbody>
   </table>
  </div>
@@ -57,19 +56,22 @@
     s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
   };
-  const fmtSize = b => (b / 1048576).toLocaleString(LOC(), { maximumFractionDigits: b < 10485760 ? 1 : 0 }) + ' MB';
   const trackKey = f => f.track ? f.track + (f.trackCfg ? ' – ' + f.trackCfg : '') : '';
-  // same identity the page uses for its duplicate check (file name + size)
-  const isLoaded = f => SL.files.some(x => x.fileName === f.name && x.size === f.size);
+  // the page decides what counts as loaded (file name + size)
+  const isLoaded = f => SL.isLoaded(f.name, f.size);
   const isBad = f => f.error === 'format' || f.error === 'short';
   const isLive = f => Date.now() - f.mtime < 20000;
   const selectable = f => !isLoaded(f) && !isBad(f);
   const libVisible = () => document.body.classList.contains('empty') || dlg.open;
 
+  // files that pass the filter, in display order: grouped by car, car classes GTP, GT3, GT4, other,
+  // files without a known car last. Within a car the newest first (the order the host lists them in).
+  const carOf = f => f.car || '';
   function visible() {
     const words = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return st.files.filter(f => (!st.track || trackKey(f) === st.track) &&
-      words.every(w => ((f.car || '') + ' ' + trackKey(f) + ' ' + f.name).toLowerCase().includes(w)));
+      words.every(w => ((f.car || '') + ' ' + trackKey(f) + ' ' + f.name).toLowerCase().includes(w)))
+      .sort((a, b) => !carOf(a) - !carOf(b) || carOrder(carOf(a), carOf(b)));
   }
 
   // ---------- render ----------
@@ -80,14 +82,45 @@
     const tag = loaded ? `<span class="tag done">${TX('geladen', 'loaded')}</span>`
       : bad ? `<span class="tag">${TX('keine Telemetrie', 'not telemetry')}</span>`
       : isLive(f) ? `<span class="tag live">${TX('wird geschrieben', 'being written')}</span>` : '';
-    const title = f.car || f.name;
     return `<tr data-p="${esc(f.path)}" class="${cls}" title="${esc(f.path)}">` +
-      `<td class="c"><input type="checkbox"${sel ? ' checked' : ''}${loaded || bad ? ' disabled' : ''} aria-label="${esc(title + ' ' + fmtDate(f.date || f.mtime))}"></td>` +
-      `<td>${esc(title)}${tag}<small>${esc(f.name)}</small></td>` +
+      `<td class="c"><input type="checkbox"${sel ? ' checked' : ''}${loaded || bad ? ' disabled' : ''} aria-label="${esc((f.car || f.name) + ' ' + fmtDate(f.date || f.mtime))}"></td>` +
+      `<td class="fn">${esc(f.name)}${tag}</td>` +
       `<td>${esc(trackKey(f) || '–')}</td>` +
       `<td>${fmtDate(f.date || f.mtime)}</td>` +
       `<td class="r num">${fmtDur(f.duration)}</td>` +
-      `<td class="r num">${fmtSize(f.size)}</td></tr>`;
+      `<td class="r num">${mb(f.size)}</td></tr>`;
+  }
+
+  // Car groups are expanders, all collapsed when the app starts (st.open: the cars opened by hand).
+  // While a text filter is typed every group is open, so the matches show. Files without a car are never folded.
+  const isOpen = car => !car || !!st.q.trim() || st.open.has(car);
+  // the files whose rows are shown (visible() minus collapsed groups): the order Shift+click ranges follow
+  const shown = (vis = visible()) => vis.filter(f => isOpen(carOf(f)));
+
+  // the visible files under a heading per car class (GTP, GT3, GT4, other) and per car;
+  // a car heading opens and closes its files, its checkbox selects every file of that car that can be loaded
+  function groupedHTML(vis) {
+    let out = '', cls = null;
+    for (let i = 0; i < vis.length;) {
+      const car = carOf(vis[i]), k = car ? carClass(car) : 4, open = isOpen(car);
+      let j = i; while (j < vis.length && carOf(vis[j]) === car) j++;
+      const fs = vis.slice(i, j);
+      if (k !== cls) { cls = k; out += `<tr class="lib-cls"><td colspan="6">${esc(k < 4 ? className(k) : TX('Auto unbekannt', 'Car unknown'))}</td></tr>`; }
+      if (car) out += `<tr class="lib-grp${open ? ' open' : ''}" data-car="${esc(car)}"><td class="c"><input type="checkbox" aria-label="${esc(TX('Alle Dateien von ' + car + ' auswählen', 'Select all files of ' + car))}"></td>` +
+        `<td colspan="5"><button type="button" class="lib-tg" aria-expanded="${open}"><b>${esc(car)}</b></button><span class="lib-n">${fs.length} ${TX(fs.length === 1 ? 'Datei' : 'Dateien', fs.length === 1 ? 'file' : 'files')}</span><span class="lib-n lib-s"></span></td></tr>`;
+      if (open) out += fs.map(rowHTML).join('');
+      i = j;
+    }
+    return out;
+  }
+  // car headings: checkbox on, off or partly, and how many of its files are selected (after a render or a selection change)
+  function syncGroups(vis) {
+    for (const tr of $('libBody').querySelectorAll('tr.lib-grp')) {
+      const sv = vis.filter(f => carOf(f) === tr.dataset.car && selectable(f)), n = sv.filter(f => st.sel.has(f.path)).length, cb = tr.querySelector('input');
+      cb.checked = sv.length > 0 && n === sv.length; cb.indeterminate = n > 0 && n < sv.length; cb.disabled = !sv.length;
+      tr.querySelector('.lib-s').textContent = n ? TX(n + ' ausgewählt', n + ' selected') : '';
+      tr.classList.toggle('off', !sv.length);
+    }
   }
 
   function renderLib() {
@@ -110,7 +143,7 @@
       : !st.files.length ? emptyRow(TX('Keine .ibt-Dateien in diesem Ordner. In iRacing startet und stoppt Alt+L die Telemetrie-Aufnahme.',
         'No .ibt files in this folder. In iRacing, Alt+L starts and stops telemetry recording.'))
       : !vis.length ? emptyRow(TX('Keine Datei passt zum Filter.', 'No file matches the filter.'))
-      : vis.map(rowHTML).join('');
+      : groupedHTML(vis);
     $('libCount').textContent = (vis.length !== st.files.length ? vis.length + ' / ' : '') + st.files.length + TX(' Dateien', ' files');
     syncControls(vis);
   }
@@ -122,6 +155,7 @@
     all.disabled = !sv.length;
     all.checked = sv.length > 0 && n === sv.length;
     all.indeterminate = n > 0 && n < sv.length;
+    syncGroups(vis);
 
     const k = st.sel.size, free = SL.MAXF - SL.files.length, b = $('libLoad'), h = $('libHint');
     b.textContent = k ? TX(k === 1 ? '1 Datei laden' : k + ' Dateien laden', k === 1 ? 'Load 1 file' : 'Load ' + k + ' files') : TX('Auswahl laden', 'Load selection');
@@ -174,11 +208,23 @@
 
   // ---------- events ----------
   $('libBody').addEventListener('click', e => {
+    const grp = e.target.closest('tr.lib-grp');
+    if (grp) {
+      const car = grp.dataset.car;
+      if (e.target.matches('input')) { // checkbox: select or clear all files of that car
+        for (const f of visible().filter(f => carOf(f) === car && selectable(f))) setSel(f.path, e.target.checked);
+        syncControls(); return;
+      }
+      if (st.q.trim()) return; // a text filter keeps every group open
+      if (st.open.has(car)) st.open.delete(car); else st.open.add(car); // anywhere else: open or close the group
+      renderLib(); $('libBody').querySelector(`tr.lib-grp[data-car="${CSS.escape(car)}"] .lib-tg`)?.focus();
+      return;
+    }
     const tr = e.target.closest('tr[data-p]'); if (!tr) return;
     const f = byPath.get(tr.dataset.p); if (!f || !selectable(f)) return;
     const on = e.target.matches('input') ? e.target.checked : !st.sel.has(f.path);
     if (e.shiftKey && st.anchor && byPath.has(st.anchor)) {
-      const vis = visible(), a = vis.findIndex(x => x.path === st.anchor), b = vis.findIndex(x => x.path === f.path);
+      const vis = shown(), a = vis.findIndex(x => x.path === st.anchor), b = vis.findIndex(x => x.path === f.path);
       if (a >= 0 && b >= 0) for (const x of vis.slice(Math.min(a, b), Math.max(a, b) + 1)) if (selectable(x)) setSel(x.path, on);
     } else setSel(f.path, on);
     st.anchor = f.path;
@@ -193,7 +239,7 @@
     syncControls();
   });
   $('libList').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && st.sel.size && !$('libLoad').disabled) { e.preventDefault(); loadPaths([...st.sel]); }
+    if (e.key === 'Enter' && !e.target.matches('button') && st.sel.size && !$('libLoad').disabled) { e.preventDefault(); loadPaths([...st.sel]); }
   });
   $('libQ').addEventListener('input', e => { st.q = e.target.value; renderLib(); });
   $('libQ').addEventListener('keydown', e => {
@@ -242,8 +288,8 @@
     try {
       const init = await D.call('init');
       st.dir = init.telemetryDir; renderLib();
-      // files passed on the command line ("Open with" / file association)
-      if (init.startup && init.startup.length) SL.loadFiles(init.startup.map(D.diskFile));
+      // files passed on the command line ("Open with" / file association), added after the stored session is back
+      if (init.startup && init.startup.length) { await SL.ready; SL.loadFiles(init.startup.map(D.diskFile)); }
     } catch (e) { SL.msg(e.message); }
     refresh();
   })();

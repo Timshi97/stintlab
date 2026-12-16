@@ -8,9 +8,11 @@ Windows desktop version of Stintlab: the same page as the web version ([`../web/
 - **Telemetry folder**: defaults to `Documents\iRacing\telemetry`. Change it with *Ordner ändern …*;
   the choice is stored in `%APPDATA%\Stintlab\config.json`.
 - **File list**: car, track, recording time, duration and size for every `.ibt` in the folder, read from
-  the file header only, so even hundreds of files list in about a second. Newest first, with a text filter
-  and a track filter. New recordings show up automatically (folder watcher).
-- **Multi-select**: click, Shift+click for a range, header checkbox for everything visible;
+  the file header only, so even hundreds of files list in about a second. Grouped by car, the car classes in
+  the order GTP, GT3, GT4, others; newest first within a car. Each car is a collapsible group, all collapsed
+  at start; while a text filter is typed every group is open. A text filter and a track filter. New
+  recordings show up automatically (folder watcher).
+- **Multi-select**: click, Shift+click for a range, a car's heading checkbox for all its files, header checkbox for everything visible;
   *n Dateien laden* loads them. Double-click loads one file at once. Files that are already loaded are tagged.
 - **Files from anywhere**: *Datei von woanders …*, clicking the drop zone, or drag & drop of `.ibt`/`.json`
   anywhere on the window. Files passed on the command line ("Open with") are loaded at startup.
@@ -28,8 +30,11 @@ The page adds the desktop parts only when it is served by the app:
 - In `<head>`, if the origin is `https://app.stintlab`, it loads `desktop.css` and `bridge.js` (which defines `window.desktop`).
 - At the end of `<body>`, if `window.desktop` exists, it loads `desktop.js`. Otherwise (browser) it registers
   the offline service worker `sw.js`, which the app doesn't need because every file is embedded.
-- `window.SL` exposes what `desktop.js` needs (`loadFiles`, `render`, `files`, …) and two hooks it fills in:
-  `SL.openLibrary` (the *Dateien laden* button) and `SL.onRender` (called after every render).
+- `desktop.js` takes language, formatting and DOM helpers from `../web/shared.js` (`window.SLShared`), the same
+  file the page uses. Don't copy helpers into `desktop.js`; add them to `shared.js`.
+- `window.SL` exposes what `desktop.js` needs (`loadFiles`, `render`, `files`, `isLoaded`, …) and two hooks it fills in:
+  `SL.openLibrary` (the *Dateien laden* button) and `SL.onRender` (called after every render). `SL.ready` resolves
+  once the stored session is restored; files passed on the command line are added after it.
 - Downloads use `window.desktop.downloads` (native save dialog) when it exists.
 
 Desktop-only wording (the drop-zone hint) is set in `desktop.js`. Keep everything else in the shared page.
