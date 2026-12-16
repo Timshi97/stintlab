@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stintlab</title>
 <meta name="claude:search" content="Stintlab: ein deutsch- und englischsprachiges Werkzeug, das bis zu 25 iRacing-Telemetriedateien (.ibt) aus Teststints verschiedener Autos einliest und nach festen Regeln vergleicht. Es filtert In-/Outlaps und Ausreißer, prüft Wetter- und Streckenbedingungen jeder Datei, berechnet Pace, Konstanz, Reifenabbau, Sprit, Kurvenstärken und Topspeed und simuliert Sprint- und Endurance-Events mit eigenen Tankgrößen. Kompakte Seite mit Empfehlung oben und aufklappbaren Schritten; ähnlich einer Renningenieur-Auswertung.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="fonts/fonts.css" rel="stylesheet">
+<script>
+// Desktop app (serves this page from https://app.stintlab/): add its host bridge and styles.
+// desktop.js follows at the end of <body>. In a browser nothing extra is loaded.
+if (location.origin === 'https://app.stintlab') document.write('<link href="desktop.css" rel="stylesheet"><script src="bridge.js"><\/script>');
+</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);--ink:light-dark(#141210,#efebe6);--mute:light-dark(#5f5a54,#a59e96);--rule:light-dark(#d8d3cc,#3a3631);--acc:light-dark(#c8371e,#ff6a4d);--okc:light-dark(#1d7a35,#4cc46a);--warnc:light-dark(#9a6500,#e3a531);
 --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);--s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263)}
@@ -58,7 +62,7 @@ body.empty #msg{text-align:center}
  <div class="wrap">
   <h1>Stintlab</h1>
   <button id="bLang" class="sm" aria-label="Sprache wechseln / switch language">EN</button>
-  <div id="drop" tabindex="0" role="button" aria-label="ibt-Dateien auswählen" data-en-aria="Choose .ibt files"><b data-en="Drop .ibt files here">.ibt-Dateien hierher ziehen</b><small data-en="or tap · up to 25 · also session (.json)">oder tippen · bis 25 · auch Session (.json)</small></div>
+  <div id="drop" tabindex="0" role="button" aria-label="ibt-Dateien auswählen" data-en-aria="Choose .ibt files"><b data-en="Drop .ibt files here">.ibt-Dateien hierher ziehen</b><small data-en="or choose files · up to 25 · also session (.json)">oder Dateien auswählen · bis 25 · auch Session (.json)</small></div>
   <input id="file" type="file" multiple accept=".ibt,.json" hidden>
   <button id="bPdf" data-en="PDF report">PDF-Bericht</button>
   <button id="bSave" data-en="Save session">Session speichern</button>
@@ -120,7 +124,7 @@ details.step>.body{padding:0 14px 14px}
   <details class="step" id="st1"><summary><span class="n">1</span><b data-en="Files">Dateien</b><span class="s" id="sum1"></span></summary><div class="body">
    <div class="opt"><span class="mute" data-en="Names are free to choose, e.g. &quot;Cadillac setup B&quot; – each name only once.">Namen sind frei wählbar, z. B. „Cadillac Setup B“ – jeder Name nur einmal.</span><button id="bLoad" class="sm" data-en="Add files">Weitere Dateien</button><button id="bClear" class="sm" data-en="Remove all">Alle entfernen</button></div>
    <div class="scroll"><table id="fT" class="stack"></table></div>
-   <p class="note" data-en="Files are only read in your browser. iRacing measures tyre wear only in the pit stall – end test stints there.">Dateien werden nur in deinem Browser gelesen. Reifenverschleiß misst iRacing nur im Boxenstellplatz – beende Teststints dort.</p>
+   <p class="note" data-en="Files are only read locally on your device. iRacing measures tyre wear only in the pit stall – end test stints there.">Dateien werden nur lokal auf deinem Gerät gelesen. Reifenverschleiß misst iRacing nur im Boxenstellplatz – beende Teststints dort.</p>
   </div></details>
 
   <style>
@@ -966,7 +970,7 @@ $('file').addEventListener('change', e => { loadFiles(e.target.files); e.target.
 $('drop').addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
 $('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
 $('drop').addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); loadFiles(e.dataTransfer.files); });
-$('bLoad').addEventListener('click', () => $('file').click());
+$('bLoad').addEventListener('click', () => SL.openLibrary ? SL.openLibrary() : $('file').click()); // desktop: telemetry library
 $('bClear').addEventListener('click', () => { files = []; GS = {}; CM = {}; msg(TX('Alle Dateien entfernt.', 'All files removed.')); render(); });
 $('fT').addEventListener('click', e => {
   const id = e.target.dataset.rm; if (!id) return;
@@ -1007,6 +1011,7 @@ function buildGroups() {
 
 // ---------- render ----------
 function render() {
+  queueMicrotask(() => window.SL?.onRender?.()); // desktop: refresh the telemetry library
   document.body.classList.toggle('empty', !files.length);
   if (!files.length) { A = null; return; }
   G = buildGroups();
@@ -1319,8 +1324,8 @@ async function exportPdf() {
   $('bPdf').disabled = true; msg(TX('PDF wird erstellt …', 'Creating PDF …'));
   try {
     if (!window.jspdf) {
-      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+      await loadScript('lib/jspdf.umd.min.js'); // bundled (jsPDF 2.5.1, AutoTable 3.8.2): works offline
+      await loadScript('lib/jspdf.plugin.autotable.min.js');
     }
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -1483,11 +1488,22 @@ $('bLang').addEventListener('click', () => {
   applyLang(); render();
 });
 
+// hooks for desktop.js (the desktop app's telemetry library); unused in the browser
+const SL = window.SL = {
+  loadFiles, render, msg, TX, applyLang, esc, MAXF,
+  get files() { return files; },
+  get lang() { return LANG; },
+  onRender: null, openLibrary: null
+};
+
 fillSettings();
 applyLang();
 render();
-(async () => { try { dl = await window.claude?.use?.('downloads') || null; } catch (e) { dl = null; } })();
+// downloads: the desktop app's native save dialog, else the Claude artifact runtime, else a plain browser download
+dl = window.desktop?.downloads || null;
+if (!dl) (async () => { try { dl = await window.claude?.use?.('downloads') || null; } catch (e) { dl = null; } })();
 }
 </script>
+<script>if (window.desktop) document.write('<script src="desktop.js"><\/script>');</script>
 </body>
 </html>

@@ -16,8 +16,11 @@
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
 
-  <!-- the web UI is embedded into the exe and served from https://app.stintlab/ -->
+  <!-- the UI is embedded into the exe and served from https://app.stintlab/:
+       the shared page from ..\web (same files as the web version) plus the desktop extras from wwwroot.
+       RecursiveDir uses '\' on Windows; MainForm normalises resource names to '/'. -->
   <ItemGroup>
+    <EmbeddedResource Include="..\web\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="wwwroot\**\*" LogicalName="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

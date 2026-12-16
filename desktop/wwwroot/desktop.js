@@ -44,6 +44,11 @@
   $('bPdf').insertAdjacentHTML('beforebegin', '<button id="bLib" data-en="Telemetry folder">Telemetrie-Ordner</button>');
   document.body.insertAdjacentHTML('beforeend', '<dialog id="libDlg"></dialog>');
   const lib = $('lib'), dlg = $('libDlg');
+  // the drop zone is the way to files outside the telemetry folder (applied by SL.applyLang below)
+  Object.assign($('drop').querySelector('small').dataset, {
+    de: 'oder klicken für eine Datei von woanders · bis 25 · auch Session (.json)',
+    en: 'or click to pick a file from anywhere · up to 25 · also session (.json)'
+  });
 
   // ---------- formatting ----------
   const fmtDate = ms => ms ? new Date(ms).toLocaleString(LOC(), { dateStyle: 'medium', timeStyle: 'short' }) : '–';

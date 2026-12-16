@@ -35,7 +35,10 @@ sealed class MainForm : Form
     readonly HashSet<string> extraAllowed = new(StringComparer.OrdinalIgnoreCase);
     readonly string[] startupPaths;
     readonly System.Windows.Forms.Timer folderTick = new() { Interval = 1500 };
-    readonly string? devRoot = Environment.GetEnvironmentVariable("STINTLAB_WWWROOT"); // serve the UI from disk while developing
+    // serve the UI from disk while developing: STINTLAB_WWWROOT lists folders separated by ';', e.g. "wwwroot;..\web"
+    readonly string[] devRoots = (Environment.GetEnvironmentVariable("STINTLAB_WWWROOT") ?? "")
+        .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(d => Path.TrimEndingDirectorySeparator(Path.GetFullPath(d)) + Path.DirectorySeparatorChar).ToArray();
     FileSystemWatcher? watcher;
 
     public MainForm(string[] args)
@@ -130,16 +133,25 @@ sealed class MainForm : Form
         e.Response = env.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {type}\r\nCache-Control: no-cache");
     }
 
+    // embedded UI files by served path ("wwwroot/fonts/fonts.css"); MSBuild names files in subfolders with '\'
+    static readonly Dictionary<string, string> Assets = Assembly.GetExecutingAssembly().GetManifestResourceNames()
+        .Where(n => n.StartsWith("wwwroot/", StringComparison.Ordinal))
+        .ToDictionary(n => n.Replace('\\', '/'), n => n, StringComparer.OrdinalIgnoreCase);
+
     Stream? OpenAsset(string rel)
     {
         if (rel.Contains("..")) return null;
-        if (devRoot is not null)
+        if (devRoots.Length > 0)
         {
-            var root = Path.GetFullPath(devRoot);
-            var full = Path.GetFullPath(Path.Combine(root, rel));
-            return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full) ? File.OpenRead(full) : null;
+            // first folder that has the file wins (e.g. desktop\wwwroot, then web)
+            foreach (var root in devRoots)
+            {
+                var full = Path.GetFullPath(Path.Combine(root, rel));
+                if (full.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(full)) return File.OpenRead(full);
+            }
+            return null;
         }
-        return Assembly.GetExecutingAssembly().GetManifestResourceStream("wwwroot/" + rel);
+        return Assets.TryGetValue("wwwroot/" + rel, out var name) ? Assembly.GetExecutingAssembly().GetManifestResourceStream(name) : null;
     }
 
     /// <summary>Only .ibt files directly in the telemetry folder, plus files given on the command line.</summary>

@@ -9,7 +9,7 @@ Stintlab comes in two versions that run the same analysis page:
 | Where | [timshi97.github.io/stintlab](https://timshi97.github.io/stintlab/) | Windows app (`Stintlab.exe`) |
 | Source | [`web/`](web/) | [`desktop/`](desktop/) |
 | Loading files | Drag and drop, or pick files | Also a telemetry library that lists every `.ibt` in your iRacing telemetry folder |
-| Offline | Needs internet for the font and the PDF library | Works fully offline |
+| Internet | Needed to open the page | Not needed |
 
 Files are only read on your own device and are never uploaded. The interface is in German and English.
 
@@ -36,11 +36,11 @@ Files are only read on your own device and are never uploaded. The interface is 
 
 | Path | Contents |
 |---|---|
-| `web/index.html` | The web version: one HTML file with no build step. Pushes to `main` that change `web/` publish it to GitHub Pages. |
-| `desktop/` | The Windows app: WinForms + WebView2 (.NET 10), which embeds a patched copy of the page. See [`desktop/README.md`](desktop/README.md) for building and for how to bring web changes over. |
+| `web/` | The page shared by both versions: `index.html` (no build step), the bundled font (`fonts/`) and jsPDF (`lib/`). Pushes to `main` that change `web/` publish it to GitHub Pages. |
+| `desktop/` | The Windows app: WinForms + WebView2 (.NET 10). It embeds the page from `web/` at build time and adds only the desktop parts (host bridge, telemetry library). See [`desktop/README.md`](desktop/README.md). |
 | `.github/workflows/pages.yml` | Deploys `web/` to GitHub Pages. |
 
 ## Tech
 
-- **Web:** plain HTML, CSS and JavaScript. It loads the Schibsted Grotesk font from Google Fonts and [jsPDF](https://github.com/parallax/jsPDF) with jsPDF-AutoTable from cdnjs for the PDF export.
-- **Desktop:** .NET 10 WinForms hosting the page in Microsoft Edge WebView2, with the font and jsPDF bundled.
+- **Web:** plain HTML, CSS and JavaScript, with the Schibsted Grotesk font and [jsPDF](https://github.com/parallax/jsPDF) + jsPDF-AutoTable bundled, so it loads nothing from other sites.
+- **Desktop:** .NET 10 WinForms hosting the same page in Microsoft Edge WebView2.

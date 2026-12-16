@@ -1,7 +1,7 @@
 # Stintlab Desktop
 
-Windows desktop version of Stintlab ([`../web/index.html`](../web/index.html)): the same analysis,
-plus a **telemetry library** that lists the `.ibt` files of your iRacing telemetry folder.
+Windows desktop version of Stintlab: the same page as the web version ([`../web/`](../web/)), plus a
+**telemetry library** that lists the `.ibt` files of your iRacing telemetry folder.
 
 ## Features (beyond the web version)
 
@@ -15,7 +15,23 @@ plus a **telemetry library** that lists the `.ibt` files of your iRacing telemet
 - **Files from anywhere**: *Datei von woanders …*, clicking the drop zone, or drag & drop of `.ibt`/`.json`
   anywhere on the window. Files passed on the command line ("Open with") are loaded at startup.
 - Once files are loaded, the library opens as a dialog (*Telemetrie-Ordner* button, *Weitere Dateien*, Ctrl+O).
-- PDF report and session export use native save dialogs; jsPDF and the font are bundled, so everything works offline.
+- PDF report and session export use native save dialogs. Everything works offline.
+
+## How the page is shared
+
+There is one page: `../web/index.html`, with its font (`../web/fonts`) and jsPDF (`../web/lib`). The build
+embeds `../web` and this folder's `wwwroot` into the exe, and the app serves both from `https://app.stintlab/`.
+So a change to the web version is in the next desktop build, with nothing to copy.
+
+The page adds the desktop parts only when it is served by the app:
+
+- In `<head>`, if the origin is `https://app.stintlab`, it loads `desktop.css` and `bridge.js` (which defines `window.desktop`).
+- At the end of `<body>`, if `window.desktop` exists, it loads `desktop.js`.
+- `window.SL` exposes what `desktop.js` needs (`loadFiles`, `render`, `files`, …) and two hooks it fills in:
+  `SL.openLibrary` (the *Dateien laden* button) and `SL.onRender` (called after every render).
+- Downloads use `window.desktop.downloads` (native save dialog) when it exists.
+
+Desktop-only wording (the drop-zone hint) is set in `desktop.js`. Keep everything else in the shared page.
 
 ## Build & run
 
@@ -27,8 +43,14 @@ dotnet run                 # debug build (DevTools enabled)
 .\publish.ps1 -FrameworkDependent   # small exe, needs the .NET 10 Desktop Runtime
 ```
 
-For UI work without rebuilding, set `STINTLAB_WWWROOT` to the `wwwroot` folder: the app then serves the
-page from disk (reload with F5). `STINTLAB_DEVTOOLS=1` enables DevTools in release builds.
+For UI work without rebuilding, serve the page from disk (reload with F5):
+
+```powershell
+$env:STINTLAB_WWWROOT = "wwwroot;..\web"   # folders separated by ';', the first that has a file wins
+dotnet run
+```
+
+`STINTLAB_DEVTOOLS=1` enables DevTools in release builds.
 
 ## Layout
 
@@ -37,27 +59,10 @@ page from disk (reload with F5). `STINTLAB_DEVTOOLS=1` enables DevTools in relea
 | `src/MainForm.cs` | WebView2 host: serves the embedded UI at `https://app.stintlab/`, streams telemetry files from `/__file`, handles page ↔ host messages, folder watcher, window state |
 | `src/IbtHeader.cs` | Reads car/track/date/duration from the `.ibt` header + session string (cached) |
 | `src/AppConfig.cs` | Settings (telemetry folder, last save folder, window position) |
-| `wwwroot/index.html` | The web app, with small patches marked `[desktop]` |
 | `wwwroot/bridge.js` | JS side of the host bridge (`window.desktop`) |
 | `wwwroot/desktop.js`, `desktop.css` | Telemetry library UI |
-| `wwwroot/lib`, `wwwroot/fonts` | jsPDF, jspdf-autotable, Schibsted Grotesk (bundled for offline use) |
+| `../web/` | The shared page, font and jsPDF (embedded at build time) |
 
 The analysis settings and profiles stay in the page's `localStorage` (WebView2 profile in
 `%LOCALAPPDATA%\Stintlab\WebView2`). The page only receives files from the telemetry folder, files you pick or
 drop, and command-line files. Other paths are refused.
-
-## Updating from the web version
-
-Copy the new `../web/index.html` over `wwwroot/index.html` and re-apply the patches marked `[desktop]`
-(search for that string in the current file first):
-
-1. `<head>`: local `fonts/fonts.css`, `desktop.css`, `bridge.js` instead of Google Fonts
-2. `bLoad` click → `SL.openLibrary()`
-3. `render()`: `queueMicrotask(() => window.SL?.onRender?.())`
-4. `exportPdf`: `lib/…` instead of the CDN URLs
-5. end of script: `dl = window.desktop?.downloads` and `window.SL = {…}`; `<script src="desktop.js">` before `</body>`
-6. texts: drop-zone hint and "read locally" note
-
-The driver-list lookup fix in `parseYaml` (the car came out as "Unbekanntes Auto" for sessions with results,
-because `'Drivers:'` first matched `MinDrivers:`) was found here and is now part of the web version, so it no
-longer needs to be re-applied.
