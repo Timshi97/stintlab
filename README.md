@@ -12,9 +12,9 @@ The desktop app adds a telemetry library and native Windows dialogs. Everything 
 |---|---|---|
 | **Analysis, results, PDF report** | Same | Same |
 | **Runs on** | Any modern browser, on any system | Windows 10/11 with the WebView2 runtime (part of Windows 11) |
-| **Getting it** | Open the link. Chrome and Edge can also install it as an app. | Build `Stintlab.exe` from [`desktop/`](desktop/) (one self-contained file, about 48 MB) |
+| **Getting it** | Open the link. Chrome and Edge can also install it as an app. | [Download `Stintlab.exe`](https://github.com/Timshi97/stintlab/releases/latest/download/Stintlab.exe): one file of about 48 MB, nothing to install |
 | **Offline** | Yes, after the first visit: a service worker keeps the page, font and PDF library | Yes, always: everything is built into the `.exe` |
-| **Updates** | Automatic, the next time you open it online | Build a new `.exe` |
+| **Updates** | Automatic, the next time you open it online | Download the new `.exe` from [Releases](https://github.com/Timshi97/stintlab/releases) |
 | **Loading files** | Drag and drop onto the drop zone, or pick files | The same, plus drag and drop anywhere on the window |
 | **Telemetry library** | – | Lists every `.ibt` in your iRacing telemetry folder with car, track, recording time, duration and size. Filter by text or track, select several, load with one click. New recordings appear automatically. |
 | **Open with / command line** | – | `.ibt` and session files passed to `Stintlab.exe` load at startup |
@@ -24,6 +24,14 @@ The desktop app adds a telemetry library and native Windows dialogs. Everything 
 | **Which files it can read** | Only files you pick or drop | `.ibt` files in the telemetry folder, plus files you pick, drop or pass on the command line |
 
 Choose **web** to try Stintlab, to use it on another computer, or when you can't install software. Choose **desktop** when you test often: the library saves hunting through the telemetry folder for the right files.
+
+## Download
+
+**[Stintlab.exe for Windows](https://github.com/Timshi97/stintlab/releases/latest/download/Stintlab.exe)** (latest version; older ones are under [Releases](https://github.com/Timshi97/stintlab/releases))
+
+- Save it anywhere and double-click it. It needs no installation and no .NET.
+- It needs the Microsoft Edge WebView2 runtime. Windows 11 has it, and on Windows 10 it usually comes with Edge.
+- The `.exe` isn't code-signed, so Windows may show "Windows protected your PC" the first time. Click **More info**, then **Run anyway**.
 
 ## Features
 
@@ -40,7 +48,7 @@ Choose **web** to try Stintlab, to use it on another computer, or when you can't
 
 1. Drive test stints in iRacing with each car or setup you want to compare.
 2. End each stint in the pit stall, because iRacing only measures tyre wear there.
-3. Open the web version, or start the desktop app.
+3. Open the [web version](https://timshi97.github.io/stintlab/), or start `Stintlab.exe`.
 4. Load the `.ibt` files from your iRacing telemetry folder (usually `Documents\iRacing\telemetry`).
 5. Set the event and filter options, then read the recommendation.
 
@@ -52,6 +60,18 @@ Choose **web** to try Stintlab, to use it on another computer, or when you can't
 | `web/sw.js`, `web/manifest.webmanifest` | Web version only: offline cache and app install. If the page starts using a new file, add it to `FILES` in `sw.js`. |
 | `desktop/` | The Windows app: WinForms + WebView2 (.NET 10). It embeds the page from `web/` at build time and adds only the desktop parts (host bridge, telemetry library). See [`desktop/README.md`](desktop/README.md). |
 | `.github/workflows/pages.yml` | Deploys `web/` to GitHub Pages. |
+| `.github/workflows/release.yml` | Builds `Stintlab.exe` and publishes it as a GitHub Release when a version tag is pushed. |
+
+## Releasing a new desktop version
+
+Push a tag that starts with `v`. The workflow builds `Stintlab.exe` with that version number and publishes it under [Releases](https://github.com/Timshi97/stintlab/releases), and the download link above then points to it.
+
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+The web version needs no release: every push to `main` that changes `web/` publishes it.
 
 ## Tech
 

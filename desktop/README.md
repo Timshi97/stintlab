@@ -36,12 +36,16 @@ Desktop-only wording (the drop-zone hint) is set in `desktop.js`. Keep everythin
 
 ## Build & run
 
-Requires the .NET 10 SDK. The target PC needs the WebView2 runtime (included in Windows 11).
+To just use the app, [download `Stintlab.exe`](https://github.com/Timshi97/stintlab/releases/latest/download/Stintlab.exe).
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed (see the main README).
+
+Building it yourself requires the .NET 10 SDK. The target PC needs the WebView2 runtime (included in Windows 11).
 
 ```powershell
 dotnet run                 # debug build (DevTools enabled)
 .\publish.ps1              # dist\Stintlab.exe – single self-contained file (~48 MB)
 .\publish.ps1 -FrameworkDependent   # small exe, needs the .NET 10 Desktop Runtime
+.\publish.ps1 -Version 1.2.0        # set the version shown in the file properties and the app
 ```
 
 For UI work without rebuilding, serve the page from disk (reload with F5):
