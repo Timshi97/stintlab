@@ -336,7 +336,7 @@ function parseYaml(y) {
   if (out.tankL && pct && pct > 0 && pct <= 1) out.tankL = out.tankL * pct;
   const idx = yGet(y, 'DriverCarIdx');
   out.car = 'Unbekanntes Auto';
-  // [desktop fix] look for the driver list inside DriverInfo: a bare 'Drivers:' first matches 'MinDrivers:'
+  // look for the driver list inside DriverInfo: a bare 'Drivers:' first matches 'MinDrivers:'
   // in WeekendInfo, and session results also contain '- CarIdx:' entries (without CarScreenName)
   const dInfo = y.indexOf('DriverInfo:'), di = y.indexOf('Drivers:', Math.max(dInfo, 0));
   if (di >= 0 && idx != null) {

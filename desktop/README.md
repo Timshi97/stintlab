@@ -52,14 +52,12 @@ Copy the new `../web/index.html` over `wwwroot/index.html` and re-apply the patc
 (search for that string in the current file first):
 
 1. `<head>`: local `fonts/fonts.css`, `desktop.css`, `bridge.js` instead of Google Fonts
-2. `parseYaml`: driver-list lookup fix (see below)
-3. `bLoad` click → `SL.openLibrary()`
-4. `render()`: `queueMicrotask(() => window.SL?.onRender?.())`
-5. `exportPdf`: `lib/…` instead of the CDN URLs
-6. end of script: `dl = window.desktop?.downloads` and `window.SL = {…}`; `<script src="desktop.js">` before `</body>`
-7. texts: drop-zone hint and "read locally" note
+2. `bLoad` click → `SL.openLibrary()`
+3. `render()`: `queueMicrotask(() => window.SL?.onRender?.())`
+4. `exportPdf`: `lib/…` instead of the CDN URLs
+5. end of script: `dl = window.desktop?.downloads` and `window.SL = {…}`; `<script src="desktop.js">` before `</body>`
+6. texts: drop-zone hint and "read locally" note
 
-**Bug fix that also applies to the web version:** `parseYaml` searched for `'Drivers:'`, which first matches
-`MinDrivers:` in WeekendInfo. Session results (`ResultsFastestLap`) contain `- CarIdx:` entries too, so in
-sessions with results the car came out as "Unbekanntes Auto" (63 of 465 files in the test folder).
-The desktop version searches inside `DriverInfo:` and only accepts an entry that has a car name.
+The driver-list lookup fix in `parseYaml` (the car came out as "Unbekanntes Auto" for sessions with results,
+because `'Drivers:'` first matched `MinDrivers:`) was found here and is now part of the web version, so it no
+longer needs to be re-applied.
