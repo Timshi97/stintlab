@@ -59,6 +59,8 @@
   const trackKey = f => f.track ? f.track + (f.trackCfg ? ' – ' + f.trackCfg : '') : '';
   // the page decides what counts as loaded (file name + size)
   const isLoaded = f => SL.isLoaded(f.name, f.size);
+  // loaded by an older Stintlab: can be loaded again, and that does not take one of the MAXF places
+  const isStale = f => SL.isStale(f.name, f.size);
   const isBad = f => f.error === 'format' || f.error === 'short';
   const isLive = f => Date.now() - f.mtime < 20000;
   const selectable = f => !isLoaded(f) && !isBad(f);
@@ -80,6 +82,7 @@
     const loaded = isLoaded(f), bad = isBad(f), sel = st.sel.has(f.path);
     const cls = [loaded && 'loaded', bad && 'bad', sel && 'sel'].filter(Boolean).join(' ');
     const tag = loaded ? `<span class="tag done">${TX('geladen', 'loaded')}</span>`
+      : isStale(f) ? `<span class="tag">${TX('neu einlesen', 'read again')}</span>`
       : bad ? `<span class="tag">${TX('keine Telemetrie', 'not telemetry')}</span>`
       : isLive(f) ? `<span class="tag live">${TX('wird geschrieben', 'being written')}</span>` : '';
     return `<tr data-p="${esc(f.path)}" class="${cls}" title="${esc(f.path)}">` +
@@ -157,11 +160,13 @@
     all.indeterminate = n > 0 && n < sv.length;
     syncGroups(vis);
 
+    // files read again take no new place
     const k = st.sel.size, free = SL.MAXF - SL.files.length, b = $('libLoad'), h = $('libHint');
+    const kNew = st.files.filter(f => st.sel.has(f.path) && !isStale(f)).length;
     b.textContent = k ? TX(k === 1 ? '1 Datei laden' : k + ' Dateien laden', k === 1 ? 'Load 1 file' : 'Load ' + k + ' files') : TX('Auswahl laden', 'Load selection');
-    b.disabled = !k || k > free || st.busy;
-    h.className = 'lib-hint' + (k > free ? ' w' : '');
-    h.textContent = k > free
+    b.disabled = !k || kNew > free || st.busy;
+    h.className = 'lib-hint' + (kNew > free ? ' w' : '');
+    h.textContent = kNew > free
       ? TX('Höchstens ' + Math.max(free, 0) + ' weitere – maximal ' + SL.MAXF + ' Dateien.', 'At most ' + Math.max(free, 0) + ' more – maximum ' + SL.MAXF + ' files.')
       : TX('Klick wählt aus · Umschalt+Klick wählt einen Bereich · Doppelklick lädt sofort', 'Click selects · Shift+click selects a range · double-click loads at once');
   }

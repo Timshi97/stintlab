@@ -44,7 +44,7 @@ Don't copy a function, a formula or a block of markup into a second spot.
   the tests. New analysis or calculation code goes here, not into `index.html`.
 - **Inside `web/index.html`** (UI only): a helper needed by several parts of the page is defined once
   (e.g. `swatch`, `tankFor`/`rateFor`, `eventName`/`durText`/`eventLabel`, `saveDownload`, `traceCars`,
-  `gapText`/`lapsText`/`stopsText`). The PDF export reuses the page's definitions: `cmpModel()` builds the
+  `gapText`/`stopsText`). The PDF export reuses the page's definitions: `cmpModel()` builds the
   rows of the "Cars compared" table for step 4 and the PDF, `planCols()` the race plan for both, `tyreRows()`
   the tyre values for step 6 and the PDF, and the charts draw into any SVG at a given width.
 - **Sessions**: `sessionData()` is the one session format, for the exported `.json` and for the copy stored
