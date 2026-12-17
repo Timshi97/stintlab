@@ -91,15 +91,17 @@ body.wait #top .wrap{visibility:hidden} /* until the stored session is restored:
 .vc .win{font-size:clamp(26px,3vw,36px);font-weight:700;line-height:1.05;margin:2px 0 4px;color:var(--acc)}
 .vc .why{margin:0 0 8px;color:var(--mute);font-size:14px}
 .vc .ph{font-size:15px;margin:14px 0 4px}.vc .ph small{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+.vc .cmts p{margin:3px 0;font-size:14px;overflow-wrap:anywhere}.vc .cmts b{margin-right:6px}
 .vc .plan th,.vc .plan td{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:right;font-size:13.5px;white-space:nowrap}
 .vc .plan th{white-space:normal;vertical-align:bottom;font-size:13px}
 .vc .plan th:first-child,.vc .plan td:first-child{text-align:left}
-.vc .plan td.best,.vc .bst{color:var(--acc);font-weight:700}
+.vc .plan td.best{color:var(--acc);font-weight:700}
 .vc .issue{margin:0 0 8px;padding:6px 10px;border-left:3px solid var(--warnc);background:color-mix(in srgb,var(--warnc) 12%,transparent);font-size:13px}
-.row{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--rule);font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,16em) minmax(0,1fr) 5.5em;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--rule);font-size:14px}
+.row .num{text-align:right;white-space:nowrap;font-weight:600}
 .bar{height:10px;border-radius:0 4px 4px 0;background:var(--rule);position:relative;display:block}
 .bar i{position:absolute;inset:0 auto 0 0;border-radius:0 4px 4px 0}
-@media(max-width:760px){#verdict .wrap{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr);gap:4px}.row .bar{order:3}}
+@media(max-width:760px){#verdict .wrap{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) 5.5em;gap:4px}.row>span:first-child{grid-column:1/-1}}
 </style>
 <section id="verdict" class="band">
  <div class="wrap">
@@ -131,8 +133,15 @@ details.step>.body{padding:0 14px 14px}
   <style>
   #fT th,#fT td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
   #fT td.r,#fT th.r{text-align:right}
+  #fT tr.main td{border-bottom:0;padding-bottom:2px}
+  #fT tr.sub td{padding-top:0;white-space:normal}
+  #fT .si{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:13px;color:var(--mute)}
+  #fT .si label{display:flex;gap:6px;align-items:center;min-height:40px}
+  #fT .si label.cm{flex:1 1 18em}
+  #fT .si label.cm input{flex:1;min-width:10em}
   .opt{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px;font-size:14px}
   .opt label{display:flex;gap:8px;align-items:center;min-height:44px}
+  .opt[hidden],.opt label[hidden]{display:none}
   #fT tr.cls td{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding-top:14px;border-bottom:2px solid var(--ink)}
   #fT tr.cls:first-child td{padding-top:4px}
   #autoS{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px;margin-top:10px}
@@ -164,8 +173,6 @@ details.step>.body{padding:0 14px 14px}
      <label><span data-en="Drop laps with off-tracks">Runden mit Offtrack raus</span><input id="dropOff" type="checkbox"></label>
      <label><span data-en="Drop laps with incidents">Runden mit Incident raus</span><input id="dropInc" type="checkbox"></label>
      <label><span data-en="Drop first flying lap">Erste fliegende Runde raus</span><input id="dropWarm" type="checkbox"></label>
-     <label><span data-en="Comparison window">Vergleichsfenster</span><select id="window"><option value="common" data-en="Common stint laps">Gemeinsame Stintrunden</option><option value="fixed" data-en="Stint laps 1 to N">Stintrunden 1 bis N</option><option value="all" data-en="All laps">Alle Runden</option></select></label>
-     <label><span>N <small data-en="for &quot;1 to N&quot;">bei „1 bis N“</small></span><input id="winN" type="number" step="1" min="2"></label>
      <label><span data-en="Min. counted laps per car">Min. gewertete Runden je Auto</span><input id="minLaps" type="number" step="1" min="2"></label>
     </fieldset>
    </div>
@@ -190,6 +197,7 @@ details.step>.body{padding:0 14px 14px}
   #cmpT td.best{color:var(--acc);font-weight:700}
   #cmpT tr.sec td{font-weight:700;color:var(--ink);padding-top:12px;border-bottom:2px solid var(--ink);font-size:13px}
   #cmpT tr.diff td{color:var(--warnc);font-weight:700}
+  #cmpT tr.txt td{white-space:normal;text-align:left;min-width:9em;max-width:22em;overflow-wrap:anywhere}
   #cmpT select{min-height:34px;font-size:13px;max-width:11em}
   #cmpT .fn{display:block;font-size:12px;color:var(--mute);font-weight:400}
   </style>
@@ -206,8 +214,11 @@ details.step>.body{padding:0 14px 14px}
   .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:5px 8px;border-radius:4px;white-space:nowrap;display:none;z-index:2}
   </style>
   <details class="step" id="st5"><summary><span class="n">5</span><b data-en="Lap times over the stint">Rundenzeiten über den Stint</b><span class="s" id="sum5"></span></summary><div class="body">
+   <div class="opt"><label><span data-en="Comparison window">Vergleichsfenster</span><select id="window"><option value="common" data-en="Common stint laps">Gemeinsame Stintrunden</option><option value="fixed" data-en="Stint laps 1 to N">Stintrunden 1 bis N</option><option value="all" data-en="All laps">Alle Runden</option></select></label>
+    <label id="winNl"><span>N</span><input id="winN" type="number" step="1" min="2" style="width:5em"></label></div>
+   <div class="opt" id="stintPick"></div>
    <div class="chart"><div class="legend" id="lg1"></div><svg id="c1" height="240"></svg><div class="tip" id="t1"></div></div>
-   <p class="note" data-en="Filled = counted, hollow = excluded, dashed = trend.">Voll = gewertet, hohl = ausgeschlossen, gestrichelt = Trend.</p>
+   <p class="note" id="lapNote" data-en="Filled = counted, hollow = excluded, dashed = trend. Only the counted stint of each session is shown.">Voll = gewertet, hohl = ausgeschlossen, gestrichelt = Trend. Je Session nur der gewertete Stint.</p>
   </div></details>
 
   <style>
@@ -219,11 +230,19 @@ details.step>.body{padding:0 14px 14px}
   .tw .z{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:2px 0 3px}
   .tw .z span{height:34px;display:grid;place-items:center;font-size:12px;font-variant-numeric:tabular-nums;background:var(--rule)}
   .tw .z span:first-child{border-radius:5px 0 0 5px}.tw .z span:last-child{border-radius:0 5px 5px 0}
+  .tw .r{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;margin:2px 0}
+  .tw .r small{font-size:12px;font-weight:400;color:var(--mute);margin-left:5px}
+  .tw .tz{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:3px 0 1px}
+  .tw .tz div{position:relative;height:60px;background:var(--rule);overflow:hidden}
+  .tw .tz div:first-child{border-radius:5px 0 0 5px}.tw .tz div:last-child{border-radius:0 5px 5px 0}
+  .tw .tz i{position:absolute;left:0;right:0;bottom:0}
+  .tw .tz span{position:relative;display:grid;place-items:center;height:100%;font-size:12px;font-variant-numeric:tabular-nums;color:inherit}
+  .tw .tzl{display:grid;grid-template-columns:repeat(3,1fr);font-size:11px;color:var(--mute);text-align:center;margin-bottom:4px}
   .tw .v{font-size:12.5px;font-variant-numeric:tabular-nums;line-height:1.35}
   .tw .v .mute{font-size:12px}
   .tc .na{font-size:13px;color:var(--mute);margin:0}
   #st6 h3.sub{font-size:15px;margin:16px 0 4px}
-  #st6 .opt select{min-height:36px;font-size:14px}
+  #st5 .opt select,#st5 .opt input,#st6 .opt select{min-height:36px;font-size:14px}
   </style>
   <details class="step" id="st6"><summary><span class="n">6</span><b data-en="Tyres compared">Reifen im Vergleich</b><span class="s" id="sum6"></span></summary><div class="body">
    <div id="tyreCards"></div>
@@ -278,7 +297,7 @@ details.step>.body{padding:0 14px 14px}
 // ===== UI =====
 // shared helpers (shared.js) and the analysis core (core.js)
 const SH = globalThis.SLShared, { TX, TR, LOC, nf, lt, fuelLap, mb, dateStamp, carClass, className, carOrder, esc, $, VERSION } = SH;
-const { NB, CORNERS, STATUS, analyze, mergeGroup, extractFile, median, mean, linreg, decide } = globalThis.SLCore;
+const { NB, CORNERS, STATUS, FORMAT, analyze, mergeGroup, extractFile, median, mean, linreg, decide } = globalThis.SLCore;
 const col = i => `var(--s${(i % 8) + 1})`;
 // coloured dot in front of a session name
 const swatch = slot => `<span class="dot" style="background:${col(slot)}"></span>`;
@@ -327,13 +346,17 @@ function store() {
 function fillProfiles() {
   for (const p of ['s']) $(p + '_prof').innerHTML = '<option value="">' + TX('Profil laden …', 'Load profile …') + '</option>' + PROF.map((x, i) => `<option value="${i}">${esc(x.name)} · ${durText(x.min)}</option>`).join('');
 }
+// the comparison window sits in step 5; its N only counts for "stint laps 1 to N"
+const showWinN = () => { $('winNl').hidden = S.window !== 'fixed'; };
 function fillSettings() {
   for (const k of sIds) { const el = $(k); if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k]; }
+  showWinN();
   for (const p of ['s']) for (const k of EVF) $(p + '_' + k).value = EV[p][k];
   fillProfiles();
 }
 function readSettings() {
   for (const k of sIds) { const el = $(k); S[k] = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : (parseFloat(el.value) || 0); }
+  showWinN();
   for (const p of ['s']) for (const k of EVF) { const v = $(p + '_' + k).value; EV[p][k] = k === 'name' ? v.trim() : (parseFloat(v) || 0); }
   store();
 }
@@ -345,7 +368,8 @@ function renderTanks() {
 $('steps').addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.name != null) { renameSession(el); return; }
-  if (!el.closest('#set')) return;
+  if (el.dataset.gs != null) { setSessionInfo(el); return; }
+  if (!el.closest('#set') && !sIds.includes(el.id)) return; // settings of step 2, and the comparison window in step 5
   if (el.dataset.car != null) {
     const kind = el.dataset.kind || 'tanks', ev = EV[el.dataset.ev], v = parseFloat(el.value), tk = ev[kind] = ev[kind] || {};
     if (v > 0) tk[el.dataset.car] = v; else delete tk[el.dataset.car];
@@ -410,8 +434,11 @@ function renameSession(el) {
 }
 const clean = s => String(s || '').replace(/^["'\s]+|["'\s]+$/g, '');
 const msg = t => { $('msg').textContent = t; };
-// a file counts as loaded when name and size match (also used by the desktop library)
-const isLoaded = (name, size) => files.some(f => f.fileName === name && f.size === size);
+// a file read by an older Stintlab (stored session) lacks data added since; loading it again refreshes it
+const isCurrent = f => (f.fmt || 1) >= FORMAT;
+const sameFile = (f, name, size) => f.fileName === name && f.size === size;
+// a file counts as loaded when name and size match and its data is current (also used by the desktop library)
+const isLoaded = (name, size) => files.some(f => sameFile(f, name, size) && isCurrent(f));
 // ---------- parsing in a background worker, so big files don't freeze the page ----------
 // The worker runs the same shared.js + core.js as the page (fetched and joined, no copy).
 // If a worker can't be started (e.g. page opened from disk) or fails at any time, files are parsed on the page.
@@ -445,24 +472,29 @@ async function parseFile(file) {
 }
 async function loadFiles(list) {
   const arr = [...list];
-  let skipped = 0, added = 0; const notes = [];
+  let skipped = 0, added = 0, updated = 0; const notes = [];
   for (const [i, file] of arr.entries()) {
     try {
       if (/\.json$/i.test(file.name)) { importSession(JSON.parse(await file.text())); continue; }
-      if (files.length >= MAXF) { skipped++; continue; }
       if (isLoaded(file.name, file.size)) { msg(file.name + TX(' ist schon geladen.', ' is already loaded.')); continue; }
+      const old = files.find(f => sameFile(f, file.name, file.size)); // loaded, but with out-of-date data
+      if (!old && files.length >= MAXF) { skipped++; continue; }
       msg(TX('Lese ', 'Reading ') + (i + 1) + '/' + arr.length + ': ' + file.name + ' (' + mb(file.size) + ') …');
       await new Promise(r => setTimeout(r, 20));
       const f = await parseFile(file);
       if (!f.laps.some(l => !l.pit)) throw new Error(TX('nicht geladen – keine fliegende Runde ohne Boxenstopp enthalten (' + f.laps.length + ' vollständige Runde' + (f.laps.length === 1 ? '' : 'n') + ', alle mit Box). Fahre mehrere Runden am Stück und erst am Ende in die Box.', 'not loaded – no flying lap without a pit stop (' + f.laps.length + ' complete lap' + (f.laps.length === 1 ? '' : 's') + ', all with a pit stop). Drive several laps in a row and pit only at the end.'));
-      f.id = nextId++; f.size = file.size; f.car = clean(f.car);
+      f.size = file.size; f.car = clean(f.car);
+      // read again: new data, but the session keeps what the page or the user gave it (id, name, colour)
+      if (old) { Object.assign(old, f, { id: old.id, car: old.car, uid: old.uid, name: old.name, slot: old.slot }); updated++; continue; }
+      f.id = nextId++;
       prepFile(f);
       files.push(f); added++;
     } catch (e) { notes.push(file.name + ': ' + e.message); }
   }
-  // what this load did: files added (and how many are loaded now), skipped ones, errors
+  // what this load did: files added (and how many are loaded now), files read again, skipped ones, errors
   const parts = [];
   if (added) parts.push(TX(added === 1 ? '1 Datei hinzugefügt' : added + ' Dateien hinzugefügt', added === 1 ? '1 file added' : added + ' files added') + TX(' – jetzt ', ' – now ') + files.length + TX(' geladen', ' loaded'));
+  if (updated) parts.push(TX(updated === 1 ? '1 Datei neu eingelesen' : updated + ' Dateien neu eingelesen', updated === 1 ? '1 file read again' : updated + ' files read again'));
   if (skipped) parts.push(skipped + TX(' übersprungen (maximal ', ' skipped (maximum ') + MAXF + ')');
   if (notes.length) parts.push(TX('Fehler: ', 'Error: ') + notes.join(' · '));
   if (parts.length) msg(parts.join('. ') + (notes.length ? '' : '.'));
@@ -584,13 +616,30 @@ $('bForget').addEventListener('click', forgetStored);
 $('saved').addEventListener('click', e => { if (e.target.id === 'bRestore') restoreStored(false); else if (e.target.id === 'bForget2') forgetStored(); });
 
 // ---------- groups (cars) ----------
+// Setup of a session: as entered in step 1, else the setup name from the file (marked when it was changed in
+// the garage after loading). '' = none.
+const fileSetup = f => f.setup ? f.setup + (f.setupMod ? TX(' · geändert', ' · modified') : '') : '';
+const setupOf = f => { const v = (GS['f:' + f.uid] || {}).setup; return v != null ? v : fileSetup(f); };
+// A session's settings (GS, saved with the session): manual laps, counted stint, and what the user enters in
+// step 1 – setup, driveability rank (1 = drives best) and a comment. Its label is "name (setup)".
 function buildGroups() {
   return files.map(f => {
-    const m = mergeGroup([f], f.car), st = GS['f:' + f.uid] = GS['f:' + f.uid] || {};
+    const m = mergeGroup([f], f.car), st = GS['f:' + f.uid] = GS['f:' + f.uid] || {}, setup = setupOf(f);
     m.id = 'f:' + f.uid; m.manual = st.manual = st.manual || {}; m.stintSel = st.stintSel ?? null;
-    m.label = f.name; m.name = f.name; m.slot = f.slot;
+    m.setup = setup; m.rank = st.rank || null; m.comment = st.comment || '';
+    m.label = f.name + (setup ? ' (' + setup + ')' : ''); m.name = f.name; m.slot = f.slot;
     return m;
   });
+}
+// step 1 inputs per session (data-gs = session id, data-field = setup | rank | comment)
+function setSessionInfo(el) {
+  const st = GS[el.dataset.gs] = GS[el.dataset.gs] || {}, f = files.find(x => 'f:' + x.uid === el.dataset.gs), v = el.value.trim();
+  if (el.dataset.field === 'rank') st.rank = parseInt(v) || null;
+  else if (el.dataset.field === 'comment') st.comment = v.slice(0, 300);
+  else if (f && v === fileSetup(f)) delete st.setup; // back to the setup from the file
+  else st.setup = v.slice(0, 60);
+  // render after the focus has moved on (Tab), then put it back on the same field of the new table
+  setTimeout(() => { const id = document.activeElement && document.activeElement.id; render(); if (id && $(id)) $(id).focus(); });
 }
 
 // ---------- render ----------
@@ -605,7 +654,7 @@ function render() {
   const nErr = A.checks.filter(c => c.lvl === 'err').length, nW = A.checks.filter(c => c.lvl === 'warn').length;
   $('chkList').innerHTML = A.checks.map(c => `<li class="${c.lvl}">${esc(c.txt)}</li>`).join('');
   setSum(3, nErr || nW ? [nErr ? nErr + TX(' Problem' + (nErr > 1 ? 'e' : ''), ' problem' + (nErr > 1 ? 's' : '')) : '', nW ? nW + TX(' Abweichung' + (nW > 1 ? 'en' : ''), ' difference' + (nW > 1 ? 's' : '')) : ''].filter(Boolean).join(' · ') : TX('✓ alles vergleichbar', '✓ all comparable'), nErr ? 'e' : nW ? 'w' : '');
-  renderTable(); renderTyres(); renderCorners(); renderLaps(); drawAll();
+  renderTable(); renderStintPick(); renderTyres(); renderCorners(); renderLaps(); drawAll();
   setSum(2, `${eventLabel()} · ${TX('Ausreißer', 'Outlier')} +${nf(S.thr, 1)} s`);
 }
 function setSum(n, txt, cls = '') { const el = $('sum' + n); el.textContent = txt; el.className = 's' + (cls ? ' ' + cls : ''); }
@@ -616,22 +665,36 @@ function renderFiles() {
   let cls = null;
   const head = f => { const k = carClass(f.car); if (k === cls) return ''; cls = k; return `<tr class="cls"><td colspan="6" data-l="">${esc(className(k))}</td></tr>`; };
   $('fT').innerHTML = `<thead><tr><th>Name</th><th>${TX('Auto', 'Car')}</th><th>${TX('Datei', 'File')}</th><th class="r">${TX('Runden', 'Laps')}</th><th>${TX('Aufnahme', 'Recorded')}</th><th></th></tr></thead><tbody>` +
-    [...files].sort((a, b) => carOrder(a.car, b.car)).map(f => head(f) + `<tr><td>${swatch(f.slot)}<input type="text" id="nm${f.id}" data-name="${f.id}" value="${esc(f.name)}" maxlength="40" aria-label="${TX('Name der Session', 'Session name')}" style="width:14em"></td><td>${esc(f.car)}</td><td class="mute">${esc(f.fileName)}</td><td class="r num">${f.laps.length}</td><td>${f.date ? new Date(f.date).toLocaleDateString(LOC()) : '–'}</td><td><button class="sm" data-rm="${f.id}">${TX('Entfernen', 'Remove')}</button></td></tr>`).join('') + '</tbody>';
+    [...files].sort((a, b) => carOrder(a.car, b.car)).map(f => head(f) + `<tr class="main"><td>${swatch(f.slot)}<input type="text" id="nm${f.id}" data-name="${f.id}" value="${esc(f.name)}" maxlength="40" aria-label="${TX('Name der Session', 'Session name')}" style="width:14em"></td><td>${esc(f.car)}</td><td class="mute">${esc(f.fileName)}</td><td class="r num">${f.laps.length}</td><td>${f.date ? new Date(f.date).toLocaleDateString(LOC()) : '–'}</td><td><button class="sm" data-rm="${f.id}">${TX('Entfernen', 'Remove')}</button></td></tr>` +
+      sessionInfoRow(f)).join('') + '</tbody>';
+}
+// second row of a session in step 1: setup (from the file, can be changed), driveability rank, comment
+function sessionInfoRow(f) {
+  const gs = 'f:' + f.uid, st = GS[gs] || {}, n = files.length;
+  const auto = fileSetup(f), rk = st.rank || 0;
+  return `<tr class="sub"><td colspan="6"><div class="si">` +
+    `<label><span>Setup</span><input type="text" id="su${f.id}" data-gs="${esc(gs)}" data-field="setup" value="${esc(setupOf(f))}" maxlength="60" placeholder="${auto ? esc(auto) : TX('nicht in der Datei', 'not in the file')}" style="width:16em"></label>` +
+    `<label title="${TX('1 = fährt sich am besten. Entscheidet bei Autos, die im Ziel zu knapp beieinander liegen.', '1 = drives best. Decides between cars that are too close to call at the flag.')}"><span>${TX('Fahrbarkeit', 'Driveability')}</span><select id="rk${f.id}" data-gs="${esc(gs)}" data-field="rank"><option value="">–</option>${Array.from({ length: n }, (_, i) => `<option value="${i + 1}"${rk === i + 1 ? ' selected' : ''}>${TX('Platz ', '#')}${i + 1}</option>`).join('')}</select></label>` +
+    `<label class="cm"><span>${TX('Kommentar', 'Comment')}</span><input type="text" id="cm${f.id}" data-gs="${esc(gs)}" data-field="comment" value="${esc(st.comment || '')}" maxlength="300"></label>` +
+    `</div></td></tr>`;
 }
 
 // Race-plan columns: value for best-marking (lower/higher is better) and display text
 function planCols() {
   const p = r => r.plan || {};
   return [
-    // best = smallest share of the tank (more laps per tank)
-    { h: TX('Verbrauch/Rd (Median)', 'Fuel/lap (median)'), always: true, v: r => r.c.fpl / r.tank, b: 'min', f: r => fuelLap(r.c.fpl, r.tank) },
+    // the driveability rank from step 1 (best = #1) and the spread of the counted lap times (σ): known without
+    // fuel data, so shown for every car (always)
+    { h: TX('Fahrbarkeit', 'Driveability'), always: true, v: r => r.c.f.rank || NaN, b: 'min', f: r => r.c.f.rank ? '#' + r.c.f.rank : '–' },
+    { h: TX('Streuung (σ)', 'Spread (σ)'), always: true, v: r => r.c.sd, b: 'min', f: r => nf(r.c.sd, 2) + ' s' },
     { h: TX('Runden', 'Laps'), v: r => p(r).laps, b: 'max', f: r => String(p(r).laps) },
+    // best = smallest share of the tank (more laps per tank)
+    { h: TX('Verbrauch/Rd (Median)', 'Fuel/lap (median)'), v: r => r.c.fpl / r.tank, b: 'min', f: r => fuelLap(r.c.fpl, r.tank) },
     { h: TX('Stopps', 'Stops'), v: r => p(r).stops, b: 'min', f: r => String(p(r).stops) },
-    { h: TX('Zeit in der Boxengasse je Stopp', 'Pit lane time per stop'), v: r => p(r).stops ? p(r).stopTime : NaN, b: 'min', f: r => p(r).stops ? nf(p(r).stopTime, 1) + ' s (' + TX('Tanken ', 'refuel ') + nf(p(r).refuelTime, 1) + ' s)' : '–' },
+    { h: TX('Sprit gesamt', 'Total fuel'), v: r => p(r).fuel, b: 'min', f: r => nf(p(r).fuel, 1) + ' l' },
     { h: TX('Nachtanken', 'Refuel'), v: r => p(r).stops ? p(r).add * p(r).stops : 0, b: 'min', f: r => p(r).stops ? (p(r).stops > 1 ? p(r).stops + ' × ' : '') + nf(p(r).add, 1) + ' l' : TX('Start mit ', 'Start with ') + nf(p(r).start, 1) + ' l' },
-    { h: TX('Boxenzeit gesamt', 'Total pit time'), v: r => p(r).pitTime, b: 'min', f: r => nf(p(r).pitTime, 1) + ' s' },
-    { h: TX('Boxenfenster', 'Pit window'), f: r => p(r).win ? (p(r).win[0] <= p(r).win[1] ? TX('Runde ', 'Lap ') + p(r).win[0] + '–' + p(r).win[1] : TX('eng – spätestens Rd ', 'tight – lap ') + p(r).win[1] + TX('', ' at the latest')) : p(r).stops ? TX('gleichmäßig verteilt', 'spread evenly') : '–' },
-    { h: TX('Sprit gesamt', 'Total fuel'), v: r => p(r).fuel, b: 'min', f: r => nf(p(r).fuel, 1) + ' l' }
+    // all stops together: pit lane loss + refuelling, as the time at the flag counts it
+    { h: TX('Boxenzeit gesamt', 'Total pit time'), v: r => p(r).pitTime, b: 'min', f: r => nf(p(r).pitTime, 1) + ' s' }
   ];
 }
 // best value per column; nothing marked when all values are equal
@@ -646,12 +709,12 @@ function bestMarks(cols, rows) {
   });
   return m;
 }
-const sdBest = r => { const s = V.res.map(x => x.c.sd).filter(isFinite); return s.length > 1 && Math.max(...s) - Math.min(...s) > 1e-9 && Math.abs(r.c.sd - Math.min(...s)) < 1e-9; };
 // Recommendation: core.js decide() – every car's own timed race (race plan), then all cars over the same
-// distance ranked by time at the flag; within the measurement uncertainty the most consistent car wins.
+// distance ranked by time at the flag (driving + pit stops); within the measurement uncertainty the best
+// driveability rank from step 1 wins, then the most consistent car.
 function verdict() {
   const ok = A.cars.filter(c => Number.isFinite(c.a));
-  const D = decide(ok.map(c => ({ car: c, ev: { min: EV.s.min, pitLane: EV.s.pitLane, reserve: EV.s.reserve, tank: tankOf(c), rate: rateOf(c) } })));
+  const D = decide(ok.map(c => ({ car: c, rank: c.f.rank, ev: { min: EV.s.min, pitLane: EV.s.pitLane, reserve: EV.s.reserve, tank: tankOf(c), rate: rateOf(c) } })));
   if (!D) return null;
   // fields the race plan table and the PDF use
   for (const r of D.res) { r.plan = r.sim.hasFuel ? r.sim : null; r.tank = r.ev.tank; r.laps = r.sim.laps; r.stops = r.plan ? r.plan.stops : null; }
@@ -661,14 +724,16 @@ let V = null;
 // "<event name> · 2 h 40 min" (plain text: page and PDF)
 const eventLabel = () => eventName() + ' · ' + durText(EV.s.min);
 // texts of one car's result line (page and PDF)
-const lapsText = r => '≈ ' + r.laps + TX(' Runden', ' laps');
+// a car's gap at the flag to the fastest car (page and PDF); nothing for the fastest car
+const gapText = r => r === V.lead ? '' : '+' + nf(r.gap, 1) + ' s';
 const stopsText = r => r.stops == null ? TX('Stopps ?', 'stops ?') : r.stops + TX(r.stops === 1 ? ' Stopp' : ' Stopps', r.stops === 1 ? ' stop' : ' stops');
-const gapText = r => r === V.lead ? TX('Schnellster im Ziel', 'Fastest at the flag') : '+' + nf(r.gap, 1) + TX(' s im Ziel', ' s at the flag');
 function whyText() {
   const w = V.win, N = V.laps, others = V.res.filter(r => r !== w);
   if (!others.length) return TX(`≈ ${N} Runden, ${stopsText(w)}.`, `≈ ${N} laps, ${stopsText(w)}.`);
   if (V.close) {
     const far = V.close.reduce((a, b) => b.gap > a.gap ? b : a);
+    if (V.by === 'rank') return TX(`Nach ${N} Runden liegen ${V.close.map(r => r.c.f.label).join(', ')} nur ${nf(far.gap, 1)} s auseinander – weniger als die Messunsicherheit (± ${nf(far.tol, 1)} s). Den Ausschlag gibt die Fahrbarkeit: ${w.c.f.label} hast du auf Platz ${w.rank} gesetzt.`,
+      `After ${N} laps ${V.close.map(r => r.c.f.label).join(', ')} are only ${nf(far.gap, 1)} s apart – less than the measurement uncertainty (± ${nf(far.tol, 1)} s). Driveability decides: you ranked ${w.c.f.label} #${w.rank}.`);
     return TX(`Nach ${N} Runden liegen ${V.close.map(r => r.c.f.label).join(', ')} nur ${nf(far.gap, 1)} s auseinander – weniger als die Messunsicherheit (± ${nf(far.tol, 1)} s). Den Ausschlag gibt die Konstanz: ${w.c.f.label} streut am wenigsten (σ ${nf(w.c.sd, 3)} s).`,
       `After ${N} laps ${V.close.map(r => r.c.f.label).join(', ')} are only ${nf(far.gap, 1)} s apart – less than the measurement uncertainty (± ${nf(far.tol, 1)} s). Consistency decides: ${w.c.f.label} has the smallest spread (σ ${nf(w.c.sd, 3)} s).`);
   }
@@ -677,8 +742,8 @@ function whyText() {
   if (w.stops != null && sec.stops != null && w.stops !== sec.stops) t += ' ' + TX(`${w.c.f.label}: ${stopsText(w)}, ${sec.c.f.label}: ${stopsText(sec)}.`, `${w.c.f.label}: ${stopsText(w)}, ${sec.c.f.label}: ${stopsText(sec)}.`);
   return t;
 }
-const MODEL_NOTE = () => TX('Rangfolge = Zeit im Ziel über dieselbe Rundenzahl. Rundenzeit über den Stint wie im Test gefahren (Reifenabbau und leichter werdendes Auto), nur im gefahrenen Bereich der Stintrunden. Bei jedem Stopp voller Tank und neue Reifen; Stoppzeit = Boxengassen-Verlust + Tanken. Messunsicherheit = Streuung ÷ √gewertete Runden × Runden.',
-  'Ranking = time at the flag over the same number of laps. Lap time over the stint as driven in the test (tyre wear and the car getting lighter), only within the stint laps that were driven. Full tank and new tyres at every stop; stop time = pit lane loss + refuelling. Measurement uncertainty = spread ÷ √counted laps × laps.');
+const MODEL_NOTE = () => TX('Rangfolge = Zeit im Ziel über dieselbe Rundenzahl. Rundenzeit über den Stint wie im Test gefahren (Reifenabbau und leichter werdendes Auto), nur im gefahrenen Bereich der Stintrunden. Bei jedem Stopp voller Tank und neue Reifen; Zeit im Ziel = Fahrzeit + Boxenzeit gesamt (Stopps × Boxengassen-Verlust + Tankzeit). Messunsicherheit = Streuung ÷ √gewertete Runden × Runden. Liegen Autos innerhalb der Messunsicherheit, entscheidet die Fahrbarkeit aus Schritt 1, dann die Konstanz.',
+  'Ranking = time at the flag over the same number of laps. Lap time over the stint as driven in the test (tyre wear and the car getting lighter), only within the stint laps that were driven. Full tank and new tyres at every stop; time at the flag = driving time + total pit time (stops × pit lane loss + refuelling time). Measurement uncertainty = spread ÷ √counted laps × laps. If cars are within the measurement uncertainty, the driveability rank from step 1 decides, then consistency.');
 function renderVerdict() {
   V = verdict();
   const el = $('vEvent'), R = EV.s;
@@ -696,19 +761,36 @@ function renderVerdict() {
   const w = V.win, maxGap = Math.max(...V.res.map(r => r.gap), 1);
   const rows = V.res.map(r => `<div class="row"><span>${swatch(r.c.f.slot)}${r === w ? '<b>' + esc(r.c.f.label) + '</b>' : esc(r.c.f.label)}</span>
     <span class="bar"><i style="width:${(r.gap / maxGap * 100).toFixed(1)}%;background:${col(r.c.f.slot)}"></i></span>
-    <span class="num">${gapText(r)} · ${lt(r.c.med)} · <span class="${sdBest(r) ? 'bst' : ''}">σ ${nf(r.c.sd, 2)}</span> · ${lapsText(r)} · ${stopsText(r)}</span></div>`).join('');
+    <span class="num">${esc(gapText(r))}</span></div>`).join('');
+  // the user's comments from step 1, under the results
+  const cm = V.res.filter(r => r.c.f.comment);
+  const cmts = cm.length ? `<div class="cmts"><h3 class="ph">${TX('Kommentare', 'Comments')}</h3>${cm.map(r => `<p>${swatch(r.c.f.slot)}<b>${esc(r.c.f.label)}</b> ${esc(r.c.f.comment)}</p>`).join('')}</div>` : '';
   const PC = planCols(), bm = bestMarks(PC, V.res);
   const plan = `<h3 class="ph">${TX('Rennplan', 'Race plan')} <small>${esc(durText(R.min))} · ${TX('Boxengasse', 'pit lane')} ${R.pitLane || 0} s · ${TX('Reserve', 'reserve')} ${nf(R.reserve || 0, 1)} ${TX('Rd', 'laps')} · ${TX('rot = bester Wert', 'red = best value')}</small></h3><div class="scroll"><table class="plan stack"><thead><tr><th>Session</th>${PC.map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody>` +
-    V.res.map((r, i) => r.plan ? `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.map((c, j) => `<td class="num${bm[i][j] ? ' best' : ''}">${c.f(r)}</td>`).join('')}</tr>` : `<tr><td>${esc(r.c.f.label)}</td><td colspan="${PC.length}" class="mute">${TX('Verbrauch fehlt', 'Fuel use missing')}</td></tr>`).join('') + '</tbody></table></div>';
-  el.innerHTML = `${kind}<div class="win">${esc(w.c.f.label)}</div>${warn}<p class="why">${esc(whyText())}</p>${rows}<p class="note">${esc(MODEL_NOTE())}</p>${plan}`;
+    V.res.map((r, i) => r.plan ? `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.map((c, j) => `<td class="num${bm[i][j] ? ' best' : ''}">${c.f(r)}</td>`).join('')}</tr>` : `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.filter(c => c.always).map((c, j) => `<td class="num${bm[i][j] ? ' best' : ''}">${c.f(r)}</td>`).join('')}<td colspan="${PC.filter(c => !c.always).length}" class="mute">${TX('Verbrauch fehlt', 'Fuel use missing')}</td></tr>`).join('') + '</tbody></table></div>';
+  el.innerHTML = `${kind}<div class="win">${esc(w.c.f.label)}</div>${warn}<p class="why">${esc(whyText())}</p>${rows}${cmts}<p class="note">${esc(MODEL_NOTE())}</p>${plan}`;
 }
 
 let showAllCond = false;
-// Stint choices of a session for the "Stint" row: all stints (default) or one of them
-const stintOpts = c => [{ v: '0', text: TX('Alle Stints', 'All stints'), sel: !c.f.stintSel },
-  ...c.f.stints.map(s => ({ v: String(s.id), text: `Stint ${s.id} (${s.laps})`, sel: c.f.stintSel === s.id }))];
+// Stint choices of a session. A session counts exactly one stint (the longest unless one is chosen), so a car
+// never has two laps at the same stint lap; c.stintSel is the stint the analysis counts. The picker in step 5
+// and the "Stint" row of step 4 and the PDF use them.
+const stintOpts = c => c.f.stints.map(s => ({ v: String(s.id), text: `Stint ${s.id} · ${s.laps} ${TX(s.laps === 1 ? 'Runde' : 'Runden', s.laps === 1 ? 'lap' : 'laps')}`, sel: c.stintSel === s.id }));
+// Step 5: which stint counts, for every session with more than one stint (a stop, reset or tow in between).
+// Laps of the other stints are shown hollow ("other stint") and can't be switched on in step 9.
+function renderStintPick() {
+  const cs = A.cars.filter(c => c.f.stints.length > 1);
+  $('stintPick').hidden = !cs.length;
+  $('stintPick').innerHTML = cs.length ? `<span>${TX('Stint werten:', 'Stint to count:')}</span>` + cs.map(c =>
+    `<label><span>${swatch(c.f.slot)}${esc(c.f.label)}</span><select data-stint="${esc(c.id)}">${stintOpts(c).map(o => `<option value="${o.v}"${o.sel ? ' selected' : ''}>${esc(o.text)}</option>`).join('')}</select></label>`).join('') : '';
+}
+$('stintPick').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.stint != null) { GS[t.dataset.stint].stintSel = parseInt(t.value) || null; render(); }
+});
 // Rows of the "Cars compared" table – one definition for the page (step 4) and the PDF.
-// Items: { sec, cond } section heading, or { label, cells, best, diff, stint } with plain-text cells.
+// Items: { sec, cond } section heading, or { label, cells, best, diff, txt } with plain-text cells
+// (txt: free text such as a comment, left-aligned and wrapped).
 function cmpModel() {
   const cs = A.cars, out = [];
   const sec = (title, cond) => out.push({ sec: title, cond });
@@ -730,8 +812,13 @@ function cmpModel() {
   row(TX('Verbrauch/Runde', 'Fuel/lap'), cs.map(c => c.fpl / tankOf(c)), (v, i) => fuelLap(cs[i].fpl, tankOf(cs[i])), 'min');
   row(TX('Runden pro Tank', 'Laps per tank'), cs.map(c => tankOf(c) && c.fpl ? tankOf(c) / c.fpl : NaN), v => nf(v, 1), 'max');
   row(TX('Reifen %/Runde (schlechtestes)', 'Tyre %/lap (worst)'), cs.map(c => c.wear ? c.wear.worst : NaN), v => isFinite(v) ? nf(v, 2) : TX('nicht gemessen', 'not measured'), 'min');
+  // what the user entered in step 1; the rank decides between cars that are too close to call
+  sec(TX('Bewertung', 'Assessment'));
+  out.push({ label: 'Setup', cells: cs.map(c => c.f.setup || '–'), best: [], txt: true });
+  row(TX('Fahrbarkeit (Rang)', 'Driveability (rank)'), cs.map(c => c.f.rank || NaN), v => isFinite(v) ? TX('Platz ', '#') + v : '–', 'min');
+  out.push({ label: TX('Kommentar', 'Comment'), cells: cs.map(c => c.f.comment || '–'), best: [], txt: true });
   sec(TX('Datenbasis', 'Data basis'));
-  out.push({ label: 'Stint', stint: true, cells: cs.map(c => stintOpts(c).find(o => o.sel).text), best: [] });
+  out.push({ label: 'Stint', cells: cs.map(c => (stintOpts(c).find(o => o.sel) || { text: '–' }).text), best: [] });
   row(TX('Gewertete Runden', 'Counted laps'), cs.map(c => c.n), v => String(v));
   const rows = A.condRows || [];
   if (rows.length) {
@@ -745,20 +832,15 @@ function renderTable() {
   const cs = A.cars, M = cmpModel();
   const head = `<thead><tr><th></th>${cs.map(c => `<th>${swatch(c.f.slot)}${esc(c.f.label)}<span class="fn">${c.f.car !== c.f.label ? esc(c.f.car) : esc(c.f.fileName)}</span></th>`).join('')}</tr></thead>`;
   const condBtn = it => ` <button class="sm" id="bCond" style="margin-left:8px">${showAllCond ? TX('Nur Abweichungen', 'Differences only') : TX('Alle ' + it.cond.total + ' zeigen', 'Show all ' + it.cond.total)}</button>`;
-  const stintSel = c => `<td><select data-stint="${esc(c.id)}" aria-label="Stint ${esc(c.f.label)}">${stintOpts(c).map(o => `<option value="${o.v}"${o.sel ? ' selected' : ''}>${esc(o.text)}</option>`).join('')}</select></td>`;
   $('cmpT').innerHTML = head + '<tbody>' + M.map(it => it.sec != null
     ? `<tr class="sec"><td colspan="${cs.length + 1}">${esc(it.sec)}${it.cond ? condBtn(it) : ''}</td></tr>`
-    : `<tr class="${it.diff ? 'diff' : ''}"><td>${esc(it.label)}</td>${it.stint ? cs.map(stintSel).join('') : it.cells.map((t, i) => `<td class="num${it.best[i] ? ' best' : ''}">${esc(t)}</td>`).join('')}</tr>`).join('') + '</tbody>';
+    : `<tr class="${it.diff ? 'diff' : it.txt ? 'txt' : ''}"><td>${esc(it.label)}</td>${it.cells.map((t, i) => `<td class="num${it.best[i] ? ' best' : ''}">${esc(t)}</td>`).join('')}</tr>`).join('') + '</tbody>';
   const ok = cs.filter(c => isFinite(c.med));
   if (ok.length) {
     const pace = ok.reduce((a, b) => b.a < a.a ? b : a), fu = ok.filter(c => isFinite(c.fpl)), fuel = fu.length ? fu.reduce((a, b) => b.fpl / tankOf(b) < a.fpl / tankOf(a) ? b : a) : ok[0];
     setSum(4, 'Pace: ' + pace.f.label + TX(' · Sprit: ', ' · Fuel: ') + fuel.f.label);
   } else setSum(4, '');
 }
-$('cmpT').addEventListener('change', e => {
-  const t = e.target;
-  if (t.dataset.stint != null) { GS[t.dataset.stint].stintSel = parseInt(t.value) || null; render(); }
-});
 $('cmpT').addEventListener('click', e => { if (e.target.id === 'bCond') { showAllCond = !showAllCond; renderTable(); } });
 
 function renderCorners() {
@@ -787,7 +869,7 @@ function renderLaps() {
     tot += c.f.laps.length; ok += c.n;
     const tank = tankOf(c), rows = c.f.laps.map((l, i) => {
       const s = c.st[i], isOk = s === 'ok', key = l.key || l.n, man = (c.f.manual || {})[key];
-      const can = s !== 'pit'; // every lap except in/out laps can be switched on or off by hand
+      const can = s !== 'pit' && s !== 'stint'; // by hand: any lap of the counted stint, but no in/out lap
       return `<tr class="${isOk ? '' : 'x'}">${c.f.merged ? `<td class="l">${esc(l.fn)}</td>` : ''}<td class="num">${l.on || l.n}</td><td class="num">${l.age || '–'}</td><td class="num t">${lt(l.time)}</td><td class="num">${isFinite(c.med) ? (l.time - c.med > 0 ? '+' : '') + nf(l.time - c.med, 2) : '–'}</td><td class="num">${fuelLap(l.fuel, tank)}</td><td class="l">${TR(STATUS[s])}${man ? ' ✎' : ''}</td><td class="l">${can ? `<button class="sm" data-g="${esc(c.id)}" data-k="${esc(key)}" data-ok="${isOk ? 1 : 0}">${isOk ? TX('Aus', 'Off') : TX('Ein', 'On')}</button>` : ''}</td></tr>`;
     }).join('');
     return `<details><summary>${swatch(c.f.slot)}${esc(c.f.label)} – ${c.n}${TX(' von ', ' of ')}${c.f.laps.length}${TX(' gewertet', ' counted')}</summary><div class="scroll"><table class="stack"><thead><tr>${c.f.merged ? '<th class="l">' + TX('Datei', 'File') + '</th>' : ''}<th>${TX('Runde', 'Lap')}</th><th>${TX('Stintrd.', 'Stint lap')}</th><th>${TX('Zeit', 'Time')}</th><th>Δ Median</th><th>${TX('Sprit', 'Fuel')}</th><th class="l">Status</th><th class="l">${TX('Ein/Aus', 'On/off')}</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
@@ -809,37 +891,61 @@ const cornerName = i => TX(['VL', 'VR', 'HL', 'HR'], ['LF', 'RF', 'LR', 'RR'])[i
 let TYQ = 'temp', TYC = 'avg';
 try { const t = JSON.parse(localStorage.getItem('gtpwahl.tyre') || 'null'); if (t) { TYQ = t.q === 'press' ? 'press' : 'temp'; TYC = /^[0-3]$/.test(t.c) ? t.c : 'avg'; } } catch (e) {}
 // Tyre values of every session, per corner: carcass temperature across the tread (L, M, R) and its mean, hot
-// pressure (kPa), wear per lap and tread left (%). One definition for the cards in step 6 and the PDF table.
+// pressure (kPa), wear per lap, tread left (%) and tread left per zone (rz: L, M, R as in the direction of travel).
+// One definition for the cards in step 6 and the PDF table.
 function tyreRows() {
   return A.cars.map(c => ({ c, corners: CORNERS.map((_, i) => {
     const t = c.tyre && c.tyre.temp ? c.tyre.temp.slice(i * 3, i * 3 + 3) : null;
-    return { t, avg: t ? mean(t) : NaN, p: c.tyre && c.tyre.press ? c.tyre.press[i] : NaN, wear: c.wear ? c.wear.perLap[i] : NaN, remain: c.wear ? c.wear.remain[i] : NaN };
+    const rz = c.wear && c.wear.remainZ ? c.wear.remainZ.slice(i * 3, i * 3 + 3) : null;
+    return { t, avg: t ? mean(t) : NaN, p: c.tyre && c.tyre.press ? c.tyre.press[i] : NaN, wear: c.wear ? c.wear.perLap[i] : NaN, remain: c.wear ? c.wear.remain[i] : NaN, rz };
   }) }));
 }
 const tempText = v => nf(v, 0) + ' °C', pressText = v => nf(v, 0) + ' kPa', wearText = v => nf(v, 2) + ' %/' + TX('Rd', 'lap');
+const remainText = v => nf(v, 1) + ' %', remainLabel = () => TX('Profil übrig', 'tread left');
+// the zones L, M, R of a tyre named outside / middle / inside: on the left tyres (LF, LR) left is the outside
+const zoneKeys = i => i % 2 === 0 ? ['o', 'm', 'i'] : ['i', 'm', 'o'];
+const zoneShort = k => ({ o: TX('A', 'O'), m: 'M', i: 'I' })[k], zoneLong = k => ({ o: TX('außen', 'outside'), m: TX('Mitte', 'middle'), i: TX('innen', 'inside') })[k];
+// tread left per zone in the order outside, middle, inside, as text (PDF table)
+const zoneText = (rz, i) => { const ks = zoneKeys(i); return ['o', 'm', 'i'].map(k => zoneShort(k) + ' ' + nf(rz[ks.indexOf(k)], 1)).join(' / ') + ' %'; };
 const TY_NOTE = () => TX('Karkassentemperatur und Warmdruck: Ø der gewerteten Runden. Je Reifen drei Zonen von links nach rechts in Fahrtrichtung – bei den linken Reifen ist links außen, bei den rechten innen.',
   'Carcass temperature and hot pressure: mean of the counted laps. Each tyre shows three zones from left to right in the direction of travel – on the left tyres the left zone is the outside, on the right tyres the inside.');
 function renderTyres() {
   const R = tyreRows(), all = R.flatMap(r => r.corners.flatMap(k => k.t || []));
   const t0 = all.length ? Math.min(...all) : 0, t1 = all.length ? Math.max(...all) : 0;
-  // heat colour, one hue on a scale shared by all cars: from the panel colour (coolest zone) to the accent (hottest)
-  const heat = v => { const pct = Math.round(12 + (t1 - t0 > 0.5 ? (v - t0) / (t1 - t0) : 0.5) * 88); return `background:color-mix(in srgb,var(--acc) ${pct}%,var(--panel));color:${pct > 80 ? 'light-dark(#fff,#171513)' : 'var(--ink)'}`; };
+  const allZ = R.flatMap(r => r.corners.flatMap(k => k.rz || [])), r0 = allZ.length ? Math.min(...allZ) : 0, r1 = allZ.length ? Math.max(...allZ) : 0;
+  // one hue on a scale shared by all cars, from the panel colour (f = 0) to the accent (f = 1)
+  const shadeBg = f => `color-mix(in srgb,var(--acc) ${Math.round(12 + f * 88)}%,var(--panel))`, shadeFg = f => 12 + f * 88 > 80 ? 'light-dark(#fff,#171513)' : 'var(--ink)';
+  const heat = v => { const f = t1 - t0 > 0.5 ? (v - t0) / (t1 - t0) : 0.5; return `background:${shadeBg(f)};color:${shadeFg(f)}`; }; // coolest zone light, hottest strong
+  const wornF = v => r1 - r0 > 0.5 ? (r1 - v) / (r1 - r0) : 0.5; // most tread left light, least strong
   const zone = [TX('links', 'left'), TX('Mitte', 'middle'), TX('rechts', 'right')];
+  // tread left per zone: a bar per zone, filled to the tread left (0–100 %), in the zones' places on the car.
+  // The number sits in the middle of the bar, so on the fill when at least half the tread is left.
+  const tread = (k, i) => { const ks = zoneKeys(i);
+    return `<div class="tz">${k.rz.map((v, z) => `<div title="${zoneLong(ks[z])}: ${remainText(v)} ${remainLabel()}" style="color:${v >= 50 ? shadeFg(wornF(v)) : 'var(--ink)'}"><i style="height:${Math.max(0, Math.min(100, v)).toFixed(1)}%;background:${shadeBg(wornF(v))}"></i><span>${nf(v, 1)}</span></div>`).join('')}</div>` +
+      `<div class="tzl">${ks.map(zoneShort).map(s => `<span>${s}</span>`).join('')}</div>`; };
   $('tyreCards').innerHTML = R.map(({ c, corners }) => {
     const any = corners.some(k => k.t || isFinite(k.p) || isFinite(k.wear));
     const tyre = (k, i) => `<div class="tw"><div class="k"><b>${cornerName(i)}</b><span>${k.t ? 'Ø ' + tempText(k.avg) : ''}</span></div>` +
+      (isFinite(k.remain) ? `<div class="r">${remainText(k.remain)}<small>${(k.rz ? 'Ø ' : '') + remainLabel()}</small></div>` : '') +
+      (k.rz ? tread(k, i) : '') +
       (k.t ? `<div class="z">${k.t.map((v, z) => `<span style="${heat(v)}" title="${zone[z]}: ${tempText(v)}">${nf(v, 0)}</span>`).join('')}</div>` : '') +
       `<div class="v">${[isFinite(k.p) ? pressText(k.p) : '', isFinite(k.wear) ? wearText(k.wear) : ''].filter(Boolean).join(' · ') || '<span class="mute">–</span>'}</div></div>`;
-    return `<div class="tc"><h3>${swatch(c.f.slot)}${esc(c.f.label)}</h3>${any ? `<div class="car">${corners.map(tyre).join('')}</div>` : `<p class="na">${TX('Keine Reifendaten in der Datei.', 'No tyre data in the file.')}</p>`}</div>`;
+    // tread left measured, but no zones: the session was stored by an older Stintlab, the file must be read again
+    const reload = c.wear && !c.wear.remainZ && (c.f.files || [c.f]).some(f => !isCurrent(f));
+    return `<div class="tc"><h3>${swatch(c.f.slot)}${esc(c.f.label)}</h3>${any ? `<div class="car">${corners.map(tyre).join('')}</div>` : `<p class="na">${TX('Keine Reifendaten in der Datei.', 'No tyre data in the file.')}</p>`}` +
+      (reload ? `<p class="na">${TX('Profil je Zone (A / M / I): die .ibt-Datei noch einmal laden – diese Session wurde mit einer älteren Stintlab-Version gespeichert.', 'Tread per zone (O / M / I): load the .ibt file again – this session was saved by an older Stintlab version.')}</p>` : '') + `</div>`;
   }).join('');
-  $('tyNote').textContent = TY_NOTE() + (all.length ? ' ' + TX('Farbe: hell = kühl, kräftig = heiß, gleiche Skala für alle Autos (', 'Colour: light = cool, strong = hot, same scale for all cars (') + nf(t0, 0) + '–' + tempText(t1) + ').' : '');
+  $('tyNote').textContent = (allZ.length ? TX('Profil übrig je Zone nach dem Stint: A = außen, M = Mitte, I = innen, jeweils an ihrer Stelle am Auto. Balkenhöhe = Profil übrig (0–100 %), kräftige Farbe = am meisten abgefahren (gleiche Skala für alle Autos). ',
+    'Tread left per zone after the stint: O = outside, M = middle, I = inside, each in its place on the car. Bar height = tread left (0–100 %), strong colour = most worn (same scale for all cars). ') : '') +
+    TY_NOTE() + (all.length ? ' ' + TX('Farbe: hell = kühl, kräftig = heiß, gleiche Skala für alle Autos (', 'Colour: light = cool, strong = hot, same scale for all cars (') + nf(t0, 0) + '–' + tempText(t1) + ').' : '');
   const noW = A.cars.filter(c => !c.wear);
-  $('wearNote').textContent = TX('Verschleiß = abgefahrenes Profil pro Runde. iRacing misst ihn nur im Boxenstellplatz.', 'Wear = tread used per lap. iRacing measures it only in the pit stall.') + (noW.length ? ' ' + TX('Nicht gemessen: ', 'Not measured: ') + noW.map(c => c.f.label).join(', ') + '.' : '');
+  $('wearNote').textContent = TX('Verschleiß = abgefahrenes Profil pro Runde, Profil übrig = Stand nach dem Stint. iRacing misst beides nur im Boxenstellplatz.', 'Wear = tread used per lap, tread left = what remains after the stint. iRacing measures both only in the pit stall.') + (noW.length ? ' ' + TX('Nicht gemessen: ', 'Not measured: ') + noW.map(c => c.f.label).join(', ') + '.' : '');
   $('tyQ').value = TYQ;
   $('tyC').innerHTML = `<option value="avg">${TX('Ø alle vier', 'Mean of all four')}</option>` + CORNERS.map((_, i) => `<option value="${i}">${cornerName(i)}</option>`).join('');
   $('tyC').value = TYC;
-  const wc = A.cars.filter(c => c.wear), tc = A.cars.filter(c => c.tyre);
+  const wc = A.cars.filter(c => c.wear), tc = A.cars.filter(c => c.tyre && c.tyre.temp);
   setSum(6, wc.length > 1 ? TX('Geringster Verschleiß: ', 'Least wear: ') + wc.reduce((a, b) => b.wear.worst < a.wear.worst ? b : a).f.label
+    : wc.length ? TX('Profil übrig: min. ', 'Tread left: min. ') + remainText(Math.min(...wc[0].wear.remain))
     : tc.length ? tc.length + TX(' von ', ' of ') + A.cars.length + TX(' mit Reifentemperaturen', ' with tyre temperatures') : TX('Keine Reifendaten', 'No tyre data'));
 }
 for (const id of ['tyQ', 'tyC']) $(id).addEventListener('change', () => {
@@ -933,7 +1039,8 @@ function niceStep(r) { const p = 10 ** Math.floor(Math.log10(r || 1)), f = r / p
 function drawLapChart(svg = $('c1'), wf = 0) {
   const w = wf || svg.clientWidth, h = 240, m = { l: 58, r: 12, t: 8, b: 26 };
   const pts = [];
-  for (const c of A.cars) c.f.laps.forEach((l, i) => { if (!l.pit) pts.push({ c, l, ok: c.st[i] === 'ok' }); });
+  // laps of the counted stint only: the other stints of a session are left out of the chart (one point per stint lap)
+  for (const c of A.cars) c.f.laps.forEach((l, i) => { if (!l.pit && c.st[i] !== 'stint') pts.push({ c, l, ok: c.st[i] === 'ok' }); });
   setSum(5, A.wMax != null ? TX('Verglichen: Stintrunden ', 'Compared: stint laps ') + A.wMin + '–' + A.wMax : TX('Alle Stintrunden', 'All stint laps'));
   if (!w || !pts.length) { if (!pts.length) svg.innerHTML = ''; return; }
   const okT = pts.filter(p => p.ok).map(p => p.l.time);
@@ -1113,7 +1220,7 @@ async function exportPdf() {
     chrome(); y = TOP + 3;
     head(1, TX('Autos im Vergleich', 'Cars compared'), TX('Rot = bester Wert', 'Red = best value'));
     const model = cmpModel(), heads = ['', ...A.cars.map(c => P(c.f.label))];
-    const body = model.map(it => it.sec != null ? [{ content: P(it.sec), colSpan: heads.length }] : [P(it.label), ...it.cells.map(P)]);
+    const body = model.map(it => it.sec != null ? [{ content: P(it.sec), colSpan: heads.length }] : [P(it.label), ...it.cells.map(t => it.txt ? { content: P(t), styles: { halign: 'left' } } : P(t))]);
     const marks = model.map(it => it.sec != null ? ['s'] : [it.diff ? 'd' : '', ...it.cells.map((_, i) => it.best[i] ? 'b' : it.diff ? 'd' : '')]);
     tbl({ head: [heads], body, marks, headSlots: [null, ...A.cars.map(c => c.f.slot)], columnStyles: Object.fromEntries(heads.map((_, i) => [i, i ? { halign: 'right' } : { textColor: mute, cellWidth: 62 }])) });
     para(TX('Theoretisch = Summe der besten von 20 Mini-Sektoren. Abbau = Zeitverlust pro Stintrunde. Gewertet nur Runden im Vergleichsfenster.', 'Theoretical = sum of the best of 20 mini sectors. Degradation = time lost per stint lap. Only laps in the comparison window count.'), 8);
@@ -1123,7 +1230,7 @@ async function exportPdf() {
     legend(A.cars);
     let ih = IW * 330 / 1100; if (y + ih > BOT - 10) ih = BOT - 10 - y;
     doc.addImage(i1, 'PNG', X0, y, ih * 1100 / 330, ih); y += ih + 3;
-    para(TX('Voll = gewertet, hohl = ausgeschlossen, gestrichelt = Trend.', 'Filled = counted, hollow = excluded, dashed = trend.'), 8);
+    para($('lapNote').textContent, 8);
 
     // 3. fastest lap
     page(); const { cs: tc, ref } = traceCars();
@@ -1142,9 +1249,9 @@ async function exportPdf() {
     const ts = Math.min(IW / 1100, 44 / 220);
     doc.addImage(i4, 'PNG', X0, y, 1100 * ts, 220 * ts); y += 220 * ts + 1;
     doc.addImage(i5, 'PNG', X0, y, 1100 * ts, 200 * ts); y += 200 * ts + 3;
-    const TR6 = tyreRows(), cell = k => [k.t ? k.t.map(v => nf(v, 0)).join(' / ') + ' °C' : '', [isFinite(k.p) ? pressText(k.p) : '', isFinite(k.wear) ? wearText(k.wear) : ''].filter(Boolean).join('  ·  ')].filter(Boolean).join('\n') || '-';
-    tbl({ head: [['Session', ...CORNERS.map((_, i) => cornerName(i))]], headSlots: [], body: TR6.map(r => [P(r.c.f.label), ...r.corners.map(k => P(cell(k)))]) });
-    para(TY_NOTE() + ' ' + $('wearNote').textContent, 8);
+    const TR6 = tyreRows(), cell = (k, i) => [isFinite(k.remain) ? remainText(k.remain) + ' ' + remainLabel() : '', k.rz ? zoneText(k.rz, i) : '', k.t ? k.t.map(v => nf(v, 0)).join(' / ') + ' °C' : '', [isFinite(k.p) ? pressText(k.p) : '', isFinite(k.wear) ? wearText(k.wear) : ''].filter(Boolean).join('  ·  ')].filter(Boolean).join('\n') || '-';
+    tbl({ head: [['Session', ...CORNERS.map((_, i) => cornerName(i))]], headSlots: [], body: TR6.map(r => [P(r.c.f.label), ...r.corners.map((k, i) => P(cell(k, i)))]) });
+    para($('tyNote').textContent + ' ' + $('wearNote').textContent, 8);
 
     // 5. recommendation (styled like the verdict card)
     page(); head(5, TX('Empfehlung', 'Recommendation'), eventLabel());
@@ -1157,24 +1264,25 @@ async function exportPdf() {
         doc.setTextColor(...ink); doc.text(ls, X0 + 4, y + 4.4); y += bh + 2.5;
       }
       const why = $('vEvent').querySelector('.why'); if (why) { para(why.textContent, 10, mute); y += 1; }
-      const maxGap = Math.max(...V.res.map(r => r.gap), 1), nameW = 58, valW = 140, barW = IW - nameW - valW - 8;
+      const maxGap = Math.max(...V.res.map(r => r.gap), 1), nameW = 58, valW = 20, barW = IW - nameW - valW - 4;
       for (const r of V.res) {
         doc.setDrawColor(...rule); doc.setLineWidth(0.15); doc.line(X0, y, X0 + IW, y);
         dot(X0 + 1.4, y + 4.6, r.c.f.slot, 1.5); doc.setFont('helvetica', r === V.win ? 'bold' : 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
         doc.text(doc.splitTextToSize(P(r.c.f.label), nameW - 6)[0], X0 + 5, y + 5.8);
         doc.setFillColor(...rule); doc.roundedRect(X0 + nameW, y + 3.4, barW, 2.8, 1, 1, 'F');
         const bw = Math.max(0.01, r.gap / maxGap * barW); if (r.gap > 0.0005) { doc.setFillColor(...hex(slotHex(r.c.f.slot))); doc.roundedRect(X0 + nameW, y + 3.4, bw, 2.8, 1, 1, 'F'); }
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...ink);
-        doc.text(P([gapText(r), lt(r.c.med), 'Sigma ' + nf(r.c.sd, 2), lapsText(r), stopsText(r)].join('  ·  ')), X0 + IW, y + 5.8, { align: 'right' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...ink); doc.text(gapText(r), X0 + IW, y + 5.8, { align: 'right' });
         y += 9.5;
       }
+      const cm = V.res.filter(r => r.c.f.comment);
+      if (cm.length) { y += 2; para(TX('Kommentare', 'Comments'), 10, ink, true); for (const r of cm) para(r.c.f.label + ': ' + r.c.f.comment, 9, ink); }
       y += 2; para(MODEL_NOTE(), 8); y += 2;
       const PC = planCols(), bm = bestMarks(PC, V.res);
-      tbl({ head: [['Session', 'Median', TX('Im Ziel', 'At the flag'), TX('Streuung', 'Spread'), ...PC.map(c => P(c.h))]], headSlots: [],
-        body: V.res.map(r => [P(r.c.f.label), lt(r.c.med), r === V.lead ? '-' : '+' + nf(r.gap, 1) + ' s', nf(r.c.sd, 3) + ' s', ...PC.map(c => r.plan || c.always ? P(c.f(r)) : '-')]),
-        marks: V.res.map((r, i) => [r === V.win ? 'b' : '', '', r === V.lead && V.res.length > 1 ? 'b' : '', sdBest(r) ? 'b' : '', ...bm[i].map(x => x ? 'b' : '')]),
+      tbl({ head: [['Session', ...PC.map(c => P(c.h))]], headSlots: [],
+        body: V.res.map(r => [P(r.c.f.label), ...PC.map(c => r.plan || c.always ? P(c.f(r)) : '-')]),
+        marks: V.res.map((r, i) => [r === V.win ? 'b' : '', ...bm[i].map(x => x ? 'b' : '')]),
         styles: { font: 'helvetica', fontSize: 7.5, cellPadding: { top: 1.3, bottom: 1.3, left: 1.5, right: 1.5 }, textColor: ink },
-        columnStyles: Object.fromEntries(Array.from({ length: PC.length + 3 }, (_, i) => [i + 1, { halign: 'right' }])) });
+        columnStyles: Object.fromEntries(Array.from({ length: PC.length }, (_, i) => [i + 1, { halign: 'right' }])) });
     }
     const probs = A.checks.filter(c => c.lvl === 'err' || c.lvl === 'warn');
     if (probs.length) {
@@ -1193,7 +1301,7 @@ async function exportPdf() {
     const wn = { common: TX('Gemeinsame Stintrunden', 'Common stint laps'), fixed: TX('Stintrunden 1 bis ', 'Stint laps 1 to ') + S.winN, all: TX('Alle Runden', 'All laps') }[S.window], yn = b => b ? TX('ja', 'yes') : TX('nein', 'no');
     tbl({ head: [['Filter', TX('Wert', 'Value')]], body: [[TX('Ausreißer-Grenze', 'Outlier limit'), '+' + nf(S.thr, 1) + TX(' s über Median', ' s above median')], [TX('Zu schnelle Runden raus', 'Drop too-fast laps'), yn(S.dropFast)], [TX('Offtrack-Runden raus', 'Drop off-track laps'), yn(S.dropOff)], [TX('Incident-Runden raus', 'Drop incident laps'), yn(S.dropInc)], [TX('Erste fliegende Runde raus', 'Drop first flying lap'), yn(S.dropWarm)], [TX('Vergleichsfenster', 'Comparison window'), wn], [TX('Min. gewertete Runden', 'Min. counted laps'), String(S.minLaps)]].map(r => r.map(P)), columnStyles: { 0: { textColor: mute } } }, X0 + half + 10, half);
     y = Math.max(y, yA);
-    tbl({ head: [['Session', TX('Auto', 'Car'), TX('Datei', 'File'), TX('Runden', 'Laps')]], headSlots: [], body: files.map(f => [P(f.name), P(f.car), P(f.fileName), String(f.laps.length)]), columnStyles: { 3: { halign: 'right' } } });
+    tbl({ head: [['Session', TX('Auto', 'Car'), 'Setup', TX('Datei', 'File'), TX('Runden', 'Laps')]], headSlots: [], body: files.map(f => [P(f.name), P(f.car), P(setupOf(f) || '-'), P(f.fileName), String(f.laps.length)]), columnStyles: { 4: { halign: 'right' } } });
 
     const n = doc.getNumberOfPages();
     for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...mute); doc.text('Stintlab ' + VERSION + '  ·  ' + TX('Seite ', 'Page ') + i + TX(' von ', ' of ') + n, W - M, H - 4, { align: 'right' }); }

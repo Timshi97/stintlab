@@ -36,14 +36,15 @@ Choose **web** to try Stintlab, to use it on another computer, or when you can't
 
 ## Features
 
-- **Up to 25 `.ibt` files at once.** Give each run a free name, such as "Cadillac setup B".
+- **Up to 25 `.ibt` files at once.** Give each run a free name, such as "Cadillac setup B". The setup name is read from the file and shown in brackets after the name; you can change it.
+- **Your own assessment.** Rank the sessions by how well the car drove and add a comment to each. Both appear in the comparison table, in the recommendation and in the PDF report.
 - **Lap filtering by fixed rules.** Removes in- and outlaps, the first flying lap, laps with incidents or off-tracks, and outliers slower than the median plus a threshold you set. You can also drop laps that are too fast.
 - **Comparability check.** Compares weather and track conditions between files so you only compare like with like.
 - **Pace and consistency.** Lap times over the stint with a trend line, the fastest lap, a theoretical best lap from 20 mini sectors, and tyre degradation per stint lap.
 - **Tyres compared.** For every car: carcass temperature across the tread (left, middle, right) and hot pressure per tyre, tyre temperature or pressure over the stint, and wear per lap per tyre.
 - **Strengths and weaknesses.** Finds the corners automatically and shows apex speed and time lost per corner for each car. Also shows top speed.
 - **Race simulation, any length.** Enter the race length in minutes (e.g. 45, 160 or 1440 for 24 h), the pit lane loss, a fuel reserve in laps, and each car's tank size and refuel rate. Stintlab plans stops, refuelling and the pit window for every car.
-- **Recommendation by time at the flag.** All cars are compared over the same number of laps, using the lap times over the stint as driven in the test (tyre wear, car getting lighter) and the time lost in the pits. If the gap is smaller than the measurement uncertainty of the test laps, the more consistent car is recommended.
+- **Recommendation by time at the flag.** All cars are compared over the same number of laps, using the lap times over the stint as driven in the test (tyre wear, car getting lighter) and the time lost in the pits. If the gap is smaller than the measurement uncertainty of the test laps, the car you ranked best for driveability is recommended, then the more consistent one.
 - **Recommendation first.** The result is at the top of the page, and every analysis step below it can be expanded.
 - **Sessions and reports.** The current session is stored automatically and comes back the next time you open Stintlab; *Gespeicherte Session löschen* deletes it. You can also save a session as `.json` and load it again later, or export a PDF report. Settings are remembered. The version is shown next to the title and in the PDF footer.
 

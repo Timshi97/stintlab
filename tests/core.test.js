@@ -25,6 +25,16 @@ test('extractFile reads car, track and laps from an .ibt file', () => {
   f.laps.forEach((l, i) => near(l.time, LAPS[i], 0.02, 'lap ' + (i + 1)));
   f.laps.forEach(l => near(l.fuel, 3, 0.02, 'fuel'));
   assert.equal(f.stints.length, 1);
+  assert.equal(f.fmt, C.FORMAT); // the page reads files of an older format again
+});
+
+test('extractFile reads the setup name (without folder and .sto) and whether it was modified', () => {
+  const f = C.extractFile(buildIbt({ laps: LAPS, setup: 'Garage 61 - Team\\2027 S1\\ARA_27s1_ARXGTP_IMSA_Watkins_R1.1.sto', setupMod: true }), 'setup.ibt');
+  assert.equal(f.setup, 'ARA_27s1_ARXGTP_IMSA_Watkins_R1.1');
+  assert.equal(f.setupMod, true);
+  const g = C.extractFile(buildIbt({ laps: LAPS }), 'nosetup.ibt');
+  assert.equal(g.setup, '');
+  assert.equal(g.setupMod, false);
 });
 
 test('parseIbt refuses files that are not telemetry', () => {
@@ -42,14 +52,34 @@ test('analyze drops the slow outlier and measures pace and fuel', () => {
   near(c.fpl, 3, 0.02, 'fuel per lap');
 });
 
-test('analyze counts every stint; a lap switched on by hand always counts', () => {
+test('analyze counts one stint per session (the longest by default), never two laps at the same stint lap', () => {
   const f = C.extractFile(buildIbt({ laps: [90.4, 90.1, 90.3, 120, 90.2, 90.5, 90.3, 90.6], pitLaps: [3] }), 'stints.ibt');
-  assert.equal(f.stints.length, 2);
-  const all = C.analyze([group(f, 'A')], S, [f]).cars[0];
-  assert.deepEqual(all.st, ['ok', 'ok', 'ok', 'pit', 'ok', 'ok', 'ok', 'ok']);
-  const g = Object.assign(group(f, 'A'), { stintSel: 1, manual: { 'stints.ibt:6': 'in' } }); // only stint 1, plus lap 6 by hand
+  assert.equal(f.stints.length, 2); // laps 1–3, stop in lap 4, laps 5–8
+  assert.equal(C.mainStint(f), 2);
+  const def = C.analyze([group(f, 'A')], S, [f]).cars[0];
+  assert.equal(def.stintSel, 2);
+  assert.deepEqual(def.st, ['stint', 'stint', 'stint', 'pit', 'ok', 'ok', 'ok', 'ok']);
+  // stint 1 chosen: a lap of stint 2 switched on by hand still doesn't count, a lap of stint 1 switched off does
+  const g = Object.assign(group(f, 'A'), { stintSel: 1, manual: { 'stints.ibt:6': 'in', 'stints.ibt:2': 'out' } });
   const one = C.analyze([g], { ...S, window: 'all' }, [f]).cars[0];
-  assert.deepEqual(one.st, ['ok', 'ok', 'ok', 'pit', 'stint', 'ok', 'stint', 'stint']);
+  assert.deepEqual(one.st, ['ok', 'man', 'ok', 'pit', 'stint', 'stint', 'stint', 'stint']);
+  const ages = one.f.laps.filter((l, i) => one.st[i] === 'ok').map(l => l.age);
+  assert.equal(new Set(ages).size, ages.length); // one lap per stint lap
+  // a chosen stint that no longer exists falls back to the longest
+  assert.equal(C.analyze([Object.assign(group(f, 'A'), { stintSel: 7 })], S, [f]).cars[0].stintSel, 2);
+});
+
+test('tread left is kept per zone (L, M, R of every tyre) from the measurement in the pit stall', () => {
+  const { WEAR_PER_LAP } = isNode ? require('./ibt-fixture.js') : globalThis.IbtFixture;
+  const f = C.extractFile(buildIbt({ laps: LAPS, pitLaps: [5], wear: true }), 'wear.ibt');
+  assert.ok(f.hasWear);
+  const w = f.stints[0].wear; // stint 1: laps 1–5, measured at the stop in lap 6
+  assert.equal(w.remainZ.length, 12);
+  w.remainZ.forEach((v, z) => near(v, 100 - 5 * WEAR_PER_LAP[z] * 100, 0.01, 'zone ' + z));
+  near(w.remain[0], (w.remainZ[0] + w.remainZ[1] + w.remainZ[2]) / 3, 1e-9, 'LF mean of its zones');
+  assert.equal(f.stints[1].wear, null); // no stop after stint 2, so nothing measured
+  const c = C.analyze([group(f, 'A')], S, [f]).cars[0];
+  assert.deepEqual(c.wear.remainZ, w.remainZ);
 });
 
 test('extractFile reads tyre temperatures and pressures per lap; analyze sums them up per stint lap', () => {
@@ -94,14 +124,17 @@ test('raceForLaps: no stop when one tank is enough', () => {
   assert.equal(r.time, 1000);
 });
 
-test('raceForLaps: stops, refuelling and pit window', () => {
+test('raceForLaps: stops, refuelling and total pit time', () => {
   const r = C.raceForLaps(car(), ev(), 60);
   assert.equal(r.maxStint, 49); // 100 l / 2 l per lap, minus 1 lap reserve
   assert.equal(r.stops, 1);
   assert.equal(r.add, 22); // (60 + 1) × 2 - 100
-  near(r.stopTime, 30 + 11, 1e-9, 'stop time');
-  near(r.time, 6000 + 41, 1e-9, 'race time');
-  assert.deepEqual(r.win, [11, 49]);
+  near(r.pitTime, 30 + 11, 1e-9, 'total pit time'); // pit lane + 22 l at 2 l/s
+  near(r.time, 6000 + 41, 1e-9, 'race time'); // driving + total pit time
+  const r2 = C.raceForLaps(car(), ev(), 120); // 2 stops, 142 l added
+  assert.equal(r2.stops, 2);
+  near(r2.pitTime, 2 * 30 + 71, 1e-9, 'total pit time, 2 stops');
+  near(r2.time, r2.drive + r2.pitTime, 1e-9, 'time at the flag = driving + total pit time');
 });
 
 test('raceForLaps: the fuel reserve can cost an extra stop', () => {
@@ -142,6 +175,21 @@ test('decide: within the measurement uncertainty the more consistent car wins', 
   const D = C.decide([{ car: car({ sd: 0.5, n: 4 }), ev: ev() }, { car: car({ a: 100.05, sd: 0.1, n: 4 }), ev: ev() }]);
   assert.ok(D.close);
   assert.equal(D.win.c.sd, 0.1);
+  assert.equal(D.by, 'sd');
+});
+
+test('decide: within the measurement uncertainty the better driveability rank wins, before consistency', () => {
+  const nervous = { car: car({ sd: 0.5, n: 4 }), ev: ev(), rank: 1 }, steady = { car: car({ a: 100.05, sd: 0.1, n: 4 }), ev: ev(), rank: 2 };
+  const D = C.decide([nervous, steady]);
+  assert.ok(D.close);
+  assert.equal(D.win.c, nervous.car);
+  assert.equal(D.by, 'rank');
+  // equal ranks, or a rank only for a car that is not too close: consistency decides again
+  assert.equal(C.decide([{ ...nervous, rank: 2 }, steady]).by, 'sd');
+  // a clearly faster car wins whatever the ranking
+  const D2 = C.decide([{ car: car(), ev: ev(), rank: 2 }, { car: car({ a: 100.5 }), ev: ev(), rank: 1 }]);
+  assert.equal(D2.win, D2.res[0]);
+  assert.equal(D2.res[0].rank, 2);
 });
 
 test('shared formatting: fuel per lap and lap time', () => {

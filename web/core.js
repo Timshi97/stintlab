@@ -5,6 +5,10 @@
 const SH = typeof module !== 'undefined' ? require('./shared.js') : globalThis.SLShared;
 const { TX, TR, nf } = SH;
 const NSEG = 20, NB = 250;
+// Version of what extractFile returns. Raise it when a file gains data that older stored sessions lack
+// (2: tread left per zone, wear.remainZ; 3: setup name, setup/setupMod); the page then reads such a file
+// again when it is loaded again.
+const FORMAT = 3;
 const CORNERS = ['LF', 'RF', 'LR', 'RR'];
 
 // Conditions from the session string (what was set in iRacing)
@@ -115,6 +119,10 @@ function parseYaml(y) {
       if (parseInt(p) === parseInt(idx)) { const nm = yGet(p, 'CarScreenName') || yGet(p, 'CarPath'); if (nm) { out.car = nm; break; } }
     }
   }
+  // setup loaded in the garage: the .sto file name without folder and extension; modified = changed after loading
+  const sn = yGet(y, 'DriverSetupName');
+  out.setup = sn ? sn.split(/[\\/]/).pop().replace(/\.sto$/i, '').trim() : '';
+  out.setupMod = yGet(y, 'DriverSetupIsModified') === '1';
   // session conditions as set in the sim
   out.cond = {};
   for (const c of COND_Y) { const v = yGet(y, c.y); if (v != null && v !== '') out.cond[c.k] = v; }
@@ -243,7 +251,7 @@ function extractFile(buf, fileName) {
   dropStaticTyres(out);
   const stints = stintWear(out, wearSnaps);
   return {
-    fileName, car: meta.car, track: meta.track, trackCfg: meta.trackCfg, trackId: meta.trackId, trackLenKm: meta.trackLenKm,
+    fmt: FORMAT, fileName, car: meta.car, setup: meta.setup, setupMod: meta.setupMod, track: meta.track, trackCfg: meta.trackCfg, trackId: meta.trackId, trackLenKm: meta.trackLenKm,
     sessionType: meta.sessionType, tankL: meta.tankL, tread: meta.tread || null, cond: meta.cond,
     date: h.startDate > 0 ? h.startDate * 1000 : null, laps: out, stints, hasWear
   };
@@ -300,7 +308,9 @@ function stintWear(laps, snaps) {
           return a / 3 * 100;
         });
         const remain = CORNERS.map((c, ci) => (en[ci * 3] + en[ci * 3 + 1] + en[ci * 3 + 2]) / 3 * 100);
-        if (used.some(u => u > 0.01)) res.wear = { used, remain, perLap: used.map(u => u / (ls.length + 1)) };
+        // tread left per zone after the stint, % (LF L, LF M, LF R, RF L …; L/R as seen in the direction of travel)
+        const remainZ = en.map(v => v * 100);
+        if (used.some(u => u > 0.01)) res.wear = { used, remain, remainZ, perLap: used.map(u => u / (ls.length + 1)) };
       }
     }
     return res;
@@ -323,19 +333,25 @@ const STATUS = {
   slow: ['Ausreißer (langsam)', 'Outlier (slow)'], fast: ['Ausreißer (schnell)', 'Outlier (fast)'], man: ['Manuell aus', 'Manually off'], stint: ['Anderer Stint', 'Other stint'], win: ['Außerhalb Vergleichsfenster', 'Outside comparison window']
 };
 
+// The stint a session counts by default: the one with the most laps (the first of equal ones). 0 = no stint.
+function mainStint(f) {
+  return f.stints.reduce((a, s) => !a || s.laps > a.laps ? s : a, null)?.id || 0;
+}
+
 function analyze(files, S, raw) {
   raw = raw || files;
-  // pass 1: per-file classification without window. Every lap of every stint counts by default;
-  // choosing one stint (stintSel) only changes the default, a lap switched on by hand always counts.
+  // pass 1: per-file classification without window. A session counts exactly one stint – the chosen one
+  // (stintSel), else the longest – so a car never has two laps at the same stint lap. Laps of the other
+  // stints can't be switched on by hand; within the stint, a lap switched on or off by hand wins over the filters.
   const per = files.map(f => {
-    const stintSel = f.stintSel || 0;
+    const stintSel = f.stints.some(s => s.id === f.stintSel) ? f.stintSel : mainStint(f);
     const man = f.manual || {};
     const st = f.laps.map(l => {
       if (l.pit) return 'pit';
+      if (stintSel && l.stint !== stintSel) return 'stint';
       const mv = man[l.key || l.n];
       if (mv === 'out') return 'man';
       if (mv === 'in') return 'ok';
-      if (stintSel && l.stint !== stintSel) return 'stint';
       if (S.dropWarm && l.age === 1) return 'warm';
       if (S.dropOff && l.off > 3) return 'off';
       if (S.dropInc && l.inc > 0) return 'inc';
@@ -406,11 +422,12 @@ function metrics(p, S) {
   // tyre wear
   const wS = p.stintSel ? f.stints.filter(s => s.id === p.stintSel && s.wear) : f.stints.filter(s => s.wear);
   const wUse = wS.length ? wS : f.stints.filter(s => s.wear).slice(0, 1);
-  if (wUse.length) m.wear = { perLap: CORNERS.map((_, i) => mean(wUse.map(s => s.wear.perLap[i]))), remain: wUse.at(-1).wear.remain, laps: Math.max(...wUse.map(s => s.laps)) };
+  // remainZ: tread left per zone (12 values), missing in sessions saved before it was kept
+  if (wUse.length) m.wear = { perLap: CORNERS.map((_, i) => mean(wUse.map(s => s.wear.perLap[i]))), remain: wUse.at(-1).wear.remain, remainZ: wUse.at(-1).wear.remainZ || null, laps: Math.max(...wUse.map(s => s.laps)) };
   else if (f.tread && CORNERS.some(cn => f.tread[cn] < 99.5)) {
     const last = f.stints.at(-1);
     const L = last ? last.laps + 1 : 0;
-    if (L) m.wear = { perLap: CORNERS.map(c => (100 - f.tread[c]) / L), remain: CORNERS.map(c => f.tread[c]), laps: L - 1 };
+    if (L) m.wear = { perLap: CORNERS.map(c => (100 - f.tread[c]) / L), remain: CORNERS.map(c => f.tread[c]), remainZ: null, laps: L - 1 };
   }
   if (m.wear) { m.wear.worst = Math.max(...m.wear.perLap); m.wear.worstC = CORNERS[m.wear.perLap.indexOf(m.wear.worst)]; }
   m.tyre = tyreStats(valid);
@@ -629,7 +646,8 @@ const up1 = x => Math.ceil(x * 10 - 1e-9) / 10; // litres, rounded up to 0.1
 
 // A race over L laps. Stops: as few as the tank allows, stints as equal as possible.
 // Fuel: every stint ends with `reserve` laps of fuel left, so does the race.
-// Stop time = pit lane loss + refuelled litres ÷ refuel rate. Without fuel data: no stops.
+// Total pit time = stops × pit lane loss + all refuelled litres ÷ refuel rate; it counts in `time`, the time at
+// the flag that the recommendation ranks by. Without fuel data: no stops.
 function raceForLaps(car, ev, L) {
   const f = car.fpl, R = Math.max(0, ev.reserve || 0), lane = Math.max(0, ev.pitLane || 0);
   const hasFuel = f > 0 && ev.tank > 0 && ev.rate > 0;
@@ -640,13 +658,10 @@ function raceForLaps(car, ev, L) {
   const k = stops + 1, base = Math.floor(L / k), extra = L % k;
   let drive = 0;
   for (let s = 0; s < k; s++) for (let a = 1, len = base + (s < extra ? 1 : 0); a <= len; a++) drive += lapAt(car, a);
-  const refuelTime = stops ? added / stops / ev.rate : 0, pitTime = stops * (lane + refuelTime);
+  const pitTime = stops * lane + (stops ? added / ev.rate : 0);
   return {
     laps: L, stops, time: drive + pitTime, drive, pitTime, hasFuel, maxStint,
-    fuel: up1(fuel), start: stops ? ev.tank : up1(fuel), add: stops ? up1(added / stops) : 0,
-    refuelTime, stopTime: stops ? lane + refuelTime : 0,
-    // one stop: the laps after which stopping keeps both stints within one tank
-    win: stops === 1 ? [Math.max(1, L - maxStint), Math.min(maxStint, L - 1)] : null
+    fuel: up1(fuel), start: stops ? ev.tank : up1(fuel), add: stops ? up1(added / stops) : 0
   };
 }
 
@@ -662,14 +677,16 @@ function raceSim(car, ev) {
   return raceForLaps(car, ev, lo);
 }
 
-// Recommendation for an event. entries: [{ car: metrics, ev }], ev per car (its tank and refuel rate).
+// Recommendation for an event. entries: [{ car: metrics, ev, rank }], ev per car (its tank and refuel rate),
+// rank = the user's driveability ranking (1 = best; empty = not ranked).
 //  1. every car's own timed race: laps, stops, fuel (the race plan);
 //  2. all cars over the same distance – the most laps any car completes – ranked by the time at the
 //     flag, so pace, tyre wear and fuel burn over the stint, and the stops all count;
 //  3. too close to call: a gap within the measurement uncertainty of the pace (standard error of the
-//     counted laps × laps, both cars combined). Then the most consistent car of that group wins.
+//     counted laps × laps, both cars combined). Then the best driveability rank of that group wins, and
+//     among equal (or no) ranks the most consistent car. by: what decided ('rank' | 'sd').
 function decide(entries) {
-  const res = entries.map(({ car, ev }) => ({ c: car, ev, sim: raceSim(car, ev) })).filter(r => r.sim);
+  const res = entries.map(({ car, ev, rank }) => ({ c: car, ev, rank: rank > 0 ? rank : null, sim: raceSim(car, ev) })).filter(r => r.sim);
   if (!res.length) return null;
   const N = Math.max(...res.map(r => r.sim.laps));
   for (const r of res) {
@@ -680,13 +697,16 @@ function decide(entries) {
   const lead = res[0];
   for (const r of res) { r.gap = r.atN.time - lead.atN.time; r.tol = Math.sqrt(lead.unc ** 2 + r.unc ** 2); }
   const close = res.filter(r => r.gap <= r.tol);
-  const win = close.length > 1 ? close.reduce((a, b) => b.c.sd < a.c.sd ? b : a) : lead;
-  return { res, win, lead, close: close.length > 1 ? close : null, laps: N };
+  const rk = r => r.rank ?? Infinity, better = (a, b) => rk(a) !== rk(b) ? rk(a) < rk(b) : a.c.sd < b.c.sd;
+  const win = close.length > 1 ? close.reduce((a, b) => better(b, a) ? b : a) : lead;
+  // the rank decided when the winner is ranked and every other close car is ranked worse (or not at all)
+  const by = close.length < 2 ? null : rk(win) < Infinity && close.every(r => r === win || rk(r) > rk(win)) ? 'rank' : 'sd';
+  return { res, win, lead, close: close.length > 1 ? close : null, by, laps: N };
 }
 
 const API = {
-  NSEG, NB, CORNERS, COND_Y, STATUS, parseIbt, extractFile, analyze, mergeGroup,
-  median, mean, sd, linreg, tyreStats, lapAt, raceForLaps, raceSim, decide
+  NSEG, NB, CORNERS, COND_Y, STATUS, parseIbt, extractFile, analyze, mergeGroup, mainStint,
+  FORMAT, median, mean, sd, linreg, tyreStats, lapAt, raceForLaps, raceSim, decide
 };
 if (typeof module !== 'undefined') module.exports = API; else globalThis.SLCore = API;
 })();
