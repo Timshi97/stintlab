@@ -80,6 +80,13 @@ test('tread left is kept per zone (L, M, R of every tyre) from the measurement i
   assert.equal(f.stints[1].wear, null); // no stop after stint 2, so nothing measured
   const c = C.analyze([group(f, 'A')], S, [f]).cars[0];
   assert.deepEqual(c.wear.remainZ, w.remainZ);
+  // counted stint 2 has no measurement: the values of stint 1 are used, and marked as such
+  const c2 = C.analyze([Object.assign(group(f, 'A'), { stintSel: 2 })], S, [f]).cars[0];
+  assert.equal(c2.stintSel, 2);
+  assert.equal(c2.wear.stint, 1);
+  assert.equal(c2.wear.other, true);
+  const c1 = C.analyze([Object.assign(group(f, 'A'), { stintSel: 1 })], S, [f]).cars[0];
+  assert.equal(c1.wear.other, false);
 });
 
 test('extractFile reads tyre temperatures and pressures per lap; analyze sums them up per stint lap', () => {
@@ -184,8 +191,25 @@ test('decide: within the measurement uncertainty the better driveability rank wi
   assert.ok(D.close);
   assert.equal(D.win.c, nervous.car);
   assert.equal(D.by, 'rank');
-  // equal ranks, or a rank only for a car that is not too close: consistency decides again
-  assert.equal(C.decide([{ ...nervous, rank: 2 }, steady]).by, 'sd');
+  // equal ranks: the smaller spread among them
+  const E = C.decide([{ ...nervous, rank: 2 }, steady]);
+  assert.equal(E.by, 'rank-sd');
+  assert.equal(E.win.c, steady.car);
+  assert.equal(E.best.length, 2);
+  // a close car without a rank: the rank does not count, consistency decides
+  const P = C.decide([nervous, { ...steady, rank: null }]);
+  assert.equal(P.by, 'sd');
+  assert.equal(P.win.c, steady.car);
+  // A and B share the best rank, C (ranked worse) has the smallest spread: A wins on spread among A and B
+  const A = { car: car({ sd: 0.3, n: 4 }), ev: ev(), rank: 1 }, B = { car: car({ a: 100.02, sd: 0.5, n: 4 }), ev: ev(), rank: 1 },
+    Cc = { car: car({ a: 100.04, sd: 0.1, n: 4 }), ev: ev(), rank: 2 };
+  const T = C.decide([A, B, Cc]);
+  assert.equal(T.close.length, 3);
+  assert.equal(T.by, 'rank-sd');
+  assert.equal(T.win.c, A.car);
+  assert.deepEqual(T.best.map(r => r.c), [A.car, B.car]);
+  // a rank that is not a whole number ≥ 1 (e.g. from an edited session file) is ignored
+  assert.equal(C.decide([{ ...nervous, rank: '<b>' }, steady]).res.find(r => r.c === nervous.car).rank, null);
   // a clearly faster car wins whatever the ranking
   const D2 = C.decide([{ car: car(), ev: ev(), rank: 2 }, { car: car({ a: 100.5 }), ev: ev(), rank: 1 }]);
   assert.equal(D2.win, D2.res[0]);

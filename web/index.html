@@ -430,7 +430,7 @@ function renameSession(el) {
   const v = el.value.trim().replace(/\s+/g, ' ').slice(0, 40);
   if (!v) { el.value = f.name; msg(TX('Der Name darf nicht leer sein.', 'The name must not be empty.')); return; }
   if (files.some(x => x !== f && x.name.toLowerCase() === v.toLowerCase())) { el.value = f.name; msg(TX('„' + v + '“ gibt es schon – jeder Name nur einmal.', '"' + v + '" already exists – each name only once.')); return; }
-  f.name = v; msg(TX('Umbenannt in „' + v + '“.', 'Renamed to "' + v + '".')); render();
+  f.name = v; msg(TX('Umbenannt in „' + v + '“.', 'Renamed to "' + v + '".')); render(true);
 }
 const clean = s => String(s || '').replace(/^["'\s]+|["'\s]+$/g, '');
 const msg = t => { $('msg').textContent = t; };
@@ -439,6 +439,8 @@ const isCurrent = f => (f.fmt || 1) >= FORMAT;
 const sameFile = (f, name, size) => f.fileName === name && f.size === size;
 // a file counts as loaded when name and size match and its data is current (also used by the desktop library)
 const isLoaded = (name, size) => files.some(f => sameFile(f, name, size) && isCurrent(f));
+// loaded, but read by an older Stintlab: loading it again refreshes it and does not count against MAXF
+const isStale = (name, size) => files.some(f => sameFile(f, name, size) && !isCurrent(f));
 // ---------- parsing in a background worker, so big files don't freeze the page ----------
 // The worker runs the same shared.js + core.js as the page (fetched and joined, no copy).
 // If a worker can't be started (e.g. page opened from disk) or fails at any time, files are parsed on the page.
@@ -619,14 +621,17 @@ $('saved').addEventListener('click', e => { if (e.target.id === 'bRestore') rest
 // Setup of a session: as entered in step 1, else the setup name from the file (marked when it was changed in
 // the garage after loading). '' = none.
 const fileSetup = f => f.setup ? f.setup + (f.setupMod ? TX(' · geändert', ' · modified') : '') : '';
-const setupOf = f => { const v = (GS['f:' + f.uid] || {}).setup; return v != null ? v : fileSetup(f); };
+const setupOf = f => { const v = (GS['f:' + f.uid] || {}).setup; return typeof v === 'string' ? v : fileSetup(f); };
+// rank and comment as stored; anything else (e.g. from an edited session file) counts as not set
+const rankOf = st => Number.isInteger(st.rank) && st.rank > 0 ? st.rank : null;
+const commentOf = st => typeof st.comment === 'string' ? st.comment : '';
 // A session's settings (GS, saved with the session): manual laps, counted stint, and what the user enters in
 // step 1 – setup, driveability rank (1 = drives best) and a comment. Its label is "name (setup)".
 function buildGroups() {
   return files.map(f => {
     const m = mergeGroup([f], f.car), st = GS['f:' + f.uid] = GS['f:' + f.uid] || {}, setup = setupOf(f);
     m.id = 'f:' + f.uid; m.manual = st.manual = st.manual || {}; m.stintSel = st.stintSel ?? null;
-    m.setup = setup; m.rank = st.rank || null; m.comment = st.comment || '';
+    m.setup = setup; m.rank = rankOf(st); m.comment = commentOf(st);
     m.label = f.name + (setup ? ' (' + setup + ')' : ''); m.name = f.name; m.slot = f.slot;
     return m;
   });
@@ -638,19 +643,20 @@ function setSessionInfo(el) {
   else if (el.dataset.field === 'comment') st.comment = v.slice(0, 300);
   else if (f && v === fileSetup(f)) delete st.setup; // back to the setup from the file
   else st.setup = v.slice(0, 60);
-  // render after the focus has moved on (Tab), then put it back on the same field of the new table
-  setTimeout(() => { const id = document.activeElement && document.activeElement.id; render(); if (id && $(id)) $(id).focus(); });
+  render(true); // the step-1 table already shows what was entered
 }
 
 // ---------- render ----------
-function render() {
+// keepFiles: leave the step-1 table as it is (after an edit in it), so the click that ended the edit, on
+// another field or button there, still reaches its target
+function render(keepFiles) {
   queueMicrotask(() => window.SL?.onRender?.()); // desktop: refresh the telemetry library
   document.body.classList.toggle('empty', !files.length);
   showStored(); autoSave();
   if (!files.length) { A = null; return; }
   const G = buildGroups();
   A = analyze(G, S, files);
-  renderTanks(); renderFiles(); renderVerdict();
+  renderTanks(); if (!keepFiles) renderFiles(); renderVerdict();
   const nErr = A.checks.filter(c => c.lvl === 'err').length, nW = A.checks.filter(c => c.lvl === 'warn').length;
   $('chkList').innerHTML = A.checks.map(c => `<li class="${c.lvl}">${esc(c.txt)}</li>`).join('');
   setSum(3, nErr || nW ? [nErr ? nErr + TX(' Problem' + (nErr > 1 ? 'e' : ''), ' problem' + (nErr > 1 ? 's' : '')) : '', nW ? nW + TX(' Abweichung' + (nW > 1 ? 'en' : ''), ' difference' + (nW > 1 ? 's' : '')) : ''].filter(Boolean).join(' · ') : TX('✓ alles vergleichbar', '✓ all comparable'), nErr ? 'e' : nW ? 'w' : '');
@@ -671,11 +677,11 @@ function renderFiles() {
 // second row of a session in step 1: setup (from the file, can be changed), driveability rank, comment
 function sessionInfoRow(f) {
   const gs = 'f:' + f.uid, st = GS[gs] || {}, n = files.length;
-  const auto = fileSetup(f), rk = st.rank || 0;
+  const auto = fileSetup(f), rk = rankOf(st) || 0;
   return `<tr class="sub"><td colspan="6"><div class="si">` +
-    `<label><span>Setup</span><input type="text" id="su${f.id}" data-gs="${esc(gs)}" data-field="setup" value="${esc(setupOf(f))}" maxlength="60" placeholder="${auto ? esc(auto) : TX('nicht in der Datei', 'not in the file')}" style="width:16em"></label>` +
-    `<label title="${TX('1 = fährt sich am besten. Entscheidet bei Autos, die im Ziel zu knapp beieinander liegen.', '1 = drives best. Decides between cars that are too close to call at the flag.')}"><span>${TX('Fahrbarkeit', 'Driveability')}</span><select id="rk${f.id}" data-gs="${esc(gs)}" data-field="rank"><option value="">–</option>${Array.from({ length: n }, (_, i) => `<option value="${i + 1}"${rk === i + 1 ? ' selected' : ''}>${TX('Platz ', '#')}${i + 1}</option>`).join('')}</select></label>` +
-    `<label class="cm"><span>${TX('Kommentar', 'Comment')}</span><input type="text" id="cm${f.id}" data-gs="${esc(gs)}" data-field="comment" value="${esc(st.comment || '')}" maxlength="300"></label>` +
+    `<label><span>Setup</span><input type="text" id="su${f.id}" data-gs="${esc(gs)}" data-field="setup" value="${esc(setupOf(f))}" maxlength="60" placeholder="${auto ? esc(auto) : isCurrent(f) ? TX('nicht in der Datei', 'not in the file') : TX('.ibt noch einmal laden, um es zu lesen', 'load the .ibt again to read it')}" style="width:16em"></label>` +
+    `<label title="${TX('1 = fährt sich am besten. Entscheidet bei Autos, die im Ziel zu knapp beieinander liegen – wenn alle davon einen Rang haben.', '1 = drives best. Decides between cars that are too close to call at the flag – if all of them are ranked.')}"><span>${TX('Fahrbarkeit', 'Driveability')}</span><select id="rk${f.id}" data-gs="${esc(gs)}" data-field="rank"><option value="">–</option>${Array.from({ length: Math.max(n, rk) }, (_, i) => `<option value="${i + 1}"${rk === i + 1 ? ' selected' : ''}>${TX('Platz ', '#')}${i + 1}</option>`).join('')}</select></label>` +
+    `<label class="cm"><span>${TX('Kommentar', 'Comment')}</span><input type="text" id="cm${f.id}" data-gs="${esc(gs)}" data-field="comment" value="${esc(commentOf(st))}" maxlength="300"></label>` +
     `</div></td></tr>`;
 }
 
@@ -731,19 +737,23 @@ function whyText() {
   const w = V.win, N = V.laps, others = V.res.filter(r => r !== w);
   if (!others.length) return TX(`≈ ${N} Runden, ${stopsText(w)}.`, `≈ ${N} laps, ${stopsText(w)}.`);
   if (V.close) {
-    const far = V.close.reduce((a, b) => b.gap > a.gap ? b : a);
-    if (V.by === 'rank') return TX(`Nach ${N} Runden liegen ${V.close.map(r => r.c.f.label).join(', ')} nur ${nf(far.gap, 1)} s auseinander – weniger als die Messunsicherheit (± ${nf(far.tol, 1)} s). Den Ausschlag gibt die Fahrbarkeit: ${w.c.f.label} hast du auf Platz ${w.rank} gesetzt.`,
-      `After ${N} laps ${V.close.map(r => r.c.f.label).join(', ')} are only ${nf(far.gap, 1)} s apart – less than the measurement uncertainty (± ${nf(far.tol, 1)} s). Driveability decides: you ranked ${w.c.f.label} #${w.rank}.`);
-    return TX(`Nach ${N} Runden liegen ${V.close.map(r => r.c.f.label).join(', ')} nur ${nf(far.gap, 1)} s auseinander – weniger als die Messunsicherheit (± ${nf(far.tol, 1)} s). Den Ausschlag gibt die Konstanz: ${w.c.f.label} streut am wenigsten (σ ${nf(w.c.sd, 3)} s).`,
-      `After ${N} laps ${V.close.map(r => r.c.f.label).join(', ')} are only ${nf(far.gap, 1)} s apart – less than the measurement uncertainty (± ${nf(far.tol, 1)} s). Consistency decides: ${w.c.f.label} has the smallest spread (σ ${nf(w.c.sd, 3)} s).`);
+    const far = V.close.reduce((a, b) => b.gap > a.gap ? b : a), names = rs => rs.map(r => r.c.f.label).join(', ');
+    const head = TX(`Nach ${N} Runden liegen ${names(V.close)} nur ${nf(far.gap, 1)} s auseinander – weniger als die Messunsicherheit (± ${nf(far.tol, 1)} s). `,
+      `After ${N} laps ${names(V.close)} are only ${nf(far.gap, 1)} s apart – less than the measurement uncertainty (± ${nf(far.tol, 1)} s). `);
+    if (V.by === 'rank') return head + TX(`Den Ausschlag gibt die Fahrbarkeit: ${w.c.f.label} hast du auf Platz ${w.rank} gesetzt.`, `Driveability decides: you ranked ${w.c.f.label} #${w.rank}.`);
+    if (V.by === 'rank-sd') return head + TX(`Bei der Fahrbarkeit liegen ${names(V.best)} gleichauf auf Platz ${w.rank}; davon streut ${w.c.f.label} am wenigsten (σ ${nf(w.c.sd, 3)} s).`,
+      `Driveability: you ranked ${names(V.best)} #${w.rank}; of these, ${w.c.f.label} has the smallest spread (σ ${nf(w.c.sd, 3)} s).`);
+    // the rank counts only when every close car is ranked
+    const part = V.close.some(r => r.rank) ? TX(' (Fahrbarkeit zählt nicht, weil nicht alle davon einen Rang haben)', ' (driveability does not count, since not all of them are ranked)') : '';
+    return head + TX(`Den Ausschlag gibt die Konstanz${part}: ${w.c.f.label} streut am wenigsten (σ ${nf(w.c.sd, 3)} s).`, `Consistency decides${part}: ${w.c.f.label} has the smallest spread (σ ${nf(w.c.sd, 3)} s).`);
   }
   const sec = others[0];
   let t = TX(`Nach ${N} Runden ≈ ${nf(sec.gap, 1)} s vor ${sec.c.f.label} (Messunsicherheit ± ${nf(sec.tol, 1)} s).`, `After ${N} laps ≈ ${nf(sec.gap, 1)} s ahead of ${sec.c.f.label} (measurement uncertainty ± ${nf(sec.tol, 1)} s).`);
   if (w.stops != null && sec.stops != null && w.stops !== sec.stops) t += ' ' + TX(`${w.c.f.label}: ${stopsText(w)}, ${sec.c.f.label}: ${stopsText(sec)}.`, `${w.c.f.label}: ${stopsText(w)}, ${sec.c.f.label}: ${stopsText(sec)}.`);
   return t;
 }
-const MODEL_NOTE = () => TX('Rangfolge = Zeit im Ziel über dieselbe Rundenzahl. Rundenzeit über den Stint wie im Test gefahren (Reifenabbau und leichter werdendes Auto), nur im gefahrenen Bereich der Stintrunden. Bei jedem Stopp voller Tank und neue Reifen; Zeit im Ziel = Fahrzeit + Boxenzeit gesamt (Stopps × Boxengassen-Verlust + Tankzeit). Messunsicherheit = Streuung ÷ √gewertete Runden × Runden. Liegen Autos innerhalb der Messunsicherheit, entscheidet die Fahrbarkeit aus Schritt 1, dann die Konstanz.',
-  'Ranking = time at the flag over the same number of laps. Lap time over the stint as driven in the test (tyre wear and the car getting lighter), only within the stint laps that were driven. Full tank and new tyres at every stop; time at the flag = driving time + total pit time (stops × pit lane loss + refuelling time). Measurement uncertainty = spread ÷ √counted laps × laps. If cars are within the measurement uncertainty, the driveability rank from step 1 decides, then consistency.');
+const MODEL_NOTE = () => TX('Rangfolge = Zeit im Ziel über dieselbe Rundenzahl. Rundenzeit über den Stint wie im Test gefahren (Reifenabbau und leichter werdendes Auto), nur im gefahrenen Bereich der Stintrunden. Bei jedem Stopp voller Tank und neue Reifen; Zeit im Ziel = Fahrzeit + Boxenzeit gesamt (Stopps × Boxengassen-Verlust + Tankzeit). Messunsicherheit = Streuung ÷ √gewertete Runden × Runden. Liegen Autos innerhalb der Messunsicherheit, entscheidet die Fahrbarkeit aus Schritt 1 (wenn alle davon einen Rang haben), dann die Konstanz.',
+  'Ranking = time at the flag over the same number of laps. Lap time over the stint as driven in the test (tyre wear and the car getting lighter), only within the stint laps that were driven. Full tank and new tyres at every stop; time at the flag = driving time + total pit time (stops × pit lane loss + refuelling time). Measurement uncertainty = spread ÷ √counted laps × laps. If cars are within the measurement uncertainty, the driveability rank from step 1 decides (if all of them are ranked), then consistency.');
 function renderVerdict() {
   V = verdict();
   const el = $('vEvent'), R = EV.s;
@@ -766,8 +776,9 @@ function renderVerdict() {
   const cm = V.res.filter(r => r.c.f.comment);
   const cmts = cm.length ? `<div class="cmts"><h3 class="ph">${TX('Kommentare', 'Comments')}</h3>${cm.map(r => `<p>${swatch(r.c.f.slot)}<b>${esc(r.c.f.label)}</b> ${esc(r.c.f.comment)}</p>`).join('')}</div>` : '';
   const PC = planCols(), bm = bestMarks(PC, V.res);
-  const plan = `<h3 class="ph">${TX('Rennplan', 'Race plan')} <small>${esc(durText(R.min))} · ${TX('Boxengasse', 'pit lane')} ${R.pitLane || 0} s · ${TX('Reserve', 'reserve')} ${nf(R.reserve || 0, 1)} ${TX('Rd', 'laps')} · ${TX('rot = bester Wert', 'red = best value')}</small></h3><div class="scroll"><table class="plan stack"><thead><tr><th>Session</th>${PC.map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody>` +
-    V.res.map((r, i) => r.plan ? `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.map((c, j) => `<td class="num${bm[i][j] ? ' best' : ''}">${c.f(r)}</td>`).join('')}</tr>` : `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.filter(c => c.always).map((c, j) => `<td class="num${bm[i][j] ? ' best' : ''}">${c.f(r)}</td>`).join('')}<td colspan="${PC.filter(c => !c.always).length}" class="mute">${TX('Verbrauch fehlt', 'Fuel use missing')}</td></tr>`).join('') + '</tbody></table></div>';
+  const cell = (r, i, c) => `<td class="num${bm[i][PC.indexOf(c)] ? ' best' : ''}">${esc(c.f(r))}</td>`;
+  const plan = `<h3 class="ph">${TX('Rennplan', 'Race plan')} <small>${esc(durText(R.min))} · ${TX('Boxengasse', 'pit lane')} ${esc(String(R.pitLane || 0))} s · ${TX('Reserve', 'reserve')} ${nf(R.reserve || 0, 1)} ${TX('Rd', 'laps')} · ${TX('rot = bester Wert', 'red = best value')}</small></h3><div class="scroll"><table class="plan stack"><thead><tr><th>Session</th>${PC.map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody>` +
+    V.res.map((r, i) => r.plan ? `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.map(c => cell(r, i, c)).join('')}</tr>` : `<tr><td>${swatch(r.c.f.slot)}${esc(r.c.f.label)}</td>${PC.filter(c => c.always).map(c => cell(r, i, c)).join('')}<td colspan="${PC.filter(c => !c.always).length}" class="mute">${TX('Verbrauch fehlt', 'Fuel use missing')}</td></tr>`).join('') + '</tbody></table></div>';
   el.innerHTML = `${kind}<div class="win">${esc(w.c.f.label)}</div>${warn}<p class="why">${esc(whyText())}</p>${rows}${cmts}<p class="note">${esc(MODEL_NOTE())}</p>${plan}`;
 }
 
@@ -830,7 +841,7 @@ function cmpModel() {
 }
 function renderTable() {
   const cs = A.cars, M = cmpModel();
-  const head = `<thead><tr><th></th>${cs.map(c => `<th>${swatch(c.f.slot)}${esc(c.f.label)}<span class="fn">${c.f.car !== c.f.label ? esc(c.f.car) : esc(c.f.fileName)}</span></th>`).join('')}</tr></thead>`;
+  const head = `<thead><tr><th></th>${cs.map(c => `<th>${swatch(c.f.slot)}${esc(c.f.label)}<span class="fn">${c.f.car !== c.f.name ? esc(c.f.car) : esc(c.f.fileName)}</span></th>`).join('')}</tr></thead>`;
   const condBtn = it => ` <button class="sm" id="bCond" style="margin-left:8px">${showAllCond ? TX('Nur Abweichungen', 'Differences only') : TX('Alle ' + it.cond.total + ' zeigen', 'Show all ' + it.cond.total)}</button>`;
   $('cmpT').innerHTML = head + '<tbody>' + M.map(it => it.sec != null
     ? `<tr class="sec"><td colspan="${cs.length + 1}">${esc(it.sec)}${it.cond ? condBtn(it) : ''}</td></tr>`
@@ -933,6 +944,8 @@ function renderTyres() {
     // tread left measured, but no zones: the session was stored by an older Stintlab, the file must be read again
     const reload = c.wear && !c.wear.remainZ && (c.f.files || [c.f]).some(f => !isCurrent(f));
     return `<div class="tc"><h3>${swatch(c.f.slot)}${esc(c.f.label)}</h3>${any ? `<div class="car">${corners.map(tyre).join('')}</div>` : `<p class="na">${TX('Keine Reifendaten in der Datei.', 'No tyre data in the file.')}</p>`}` +
+      // the counted stint had no measurement in the pit stall: the tread values are from another stint
+      (c.wear && c.wear.other ? `<p class="na">${TX(`Profil und Verschleiß gemessen nach Stint ${c.wear.stint}, nicht nach dem gewerteten Stint ${c.stintSel} – dort gab es keine Messung im Boxenstellplatz.`, `Tread and wear measured after stint ${c.wear.stint}, not after the counted stint ${c.stintSel} – that one had no measurement in the pit stall.`)}</p>` : '') +
       (reload ? `<p class="na">${TX('Profil je Zone (A / M / I): die .ibt-Datei noch einmal laden – diese Session wurde mit einer älteren Stintlab-Version gespeichert.', 'Tread per zone (O / M / I): load the .ibt file again – this session was saved by an older Stintlab version.')}</p>` : '') + `</div>`;
   }).join('');
   $('tyNote').textContent = (allZ.length ? TX('Profil übrig je Zone nach dem Stint: A = außen, M = Mitte, I = innen, jeweils an ihrer Stelle am Auto. Balkenhöhe = Profil übrig (0–100 %), kräftige Farbe = am meisten abgefahren (gleiche Skala für alle Autos). ',
@@ -1171,12 +1184,15 @@ async function exportPdf() {
     const tr = A.cars[0].f, R = EV.s;
     const sub = P(tr.track + (tr.trackCfg ? ' - ' + tr.trackCfg : '') + '  ·  ' + eventLabel() + '  ·  ' + new Date().toLocaleDateString(LOC()));
     let y = TOP, first = true;
+    // text cut to a width (in the current font), marked with ... when cut
+    const clip = (s, w) => { s = P(s); if (doc.getTextWidth(s) <= w) return s; while (s && doc.getTextWidth(s + '...') > w) s = s.slice(0, -1); return s.trimEnd() + '...'; };
     const chrome = () => {
       doc.setFillColor(...stone); doc.rect(0, 0, W, H, 'F');
       doc.setFillColor(...ink); doc.rect(0, 0, W, 15, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(255, 255, 255); doc.text('Stintlab', M, 10);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(200, 196, 190); doc.text(sub, M + 30, 9.6);
-      if (first && V) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255); doc.text(P(TX('Empfehlung: ', 'Recommendation: ') + V.win.c.f.label), W - M, 9.8, { align: 'right' }); }
+      const subEnd = M + 30 + doc.getTextWidth(sub);
+      if (first && V) { doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(255, 255, 255); doc.text(clip(TX('Empfehlung: ', 'Recommendation: ') + V.win.c.f.label, W - M - subEnd - 8), W - M, 9.8, { align: 'right' }); }
       doc.setFillColor(255, 255, 255); doc.roundedRect(M, TOP - 3, CW, BOT - TOP + 3, 2, 2, 'F');
       first = false;
     };
@@ -1188,7 +1204,12 @@ async function exportPdf() {
       if (note) { const tw = doc.getTextWidth(P(title)); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...mute); doc.text(P(note), X0 + 13 + tw, y + 4.8); }
       y += 11;
     };
-    const para = (txt, size = 9, color = mute, bold = false, x = X0, w = IW) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color); const ls = doc.splitTextToSize(P(txt), w); doc.text(ls, x, y + size * 0.35); y += ls.length * size * 0.42 + 1.6; };
+    const para = (txt, size = 9, color = mute, bold = false, x = X0, w = IW) => {
+      const font = () => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color); };
+      font(); const lh = size * 0.42;
+      for (const l of doc.splitTextToSize(P(txt), w)) { if (y + lh > BOT - 2) { page(); font(); } doc.text(l, x, y + size * 0.35); y += lh; }
+      y += 1.6;
+    };
     const dot = (x, yy, slot, r = 1.3) => { doc.setFillColor(...hex(slotHex(slot))); doc.circle(x, yy, r, 'F'); };
     const legend = cars => { let x = X0; doc.setFontSize(9); doc.setFont('helvetica', 'normal'); for (const c of cars) { dot(x + 1.3, y + 1.6, c.f.slot); doc.setTextColor(...ink); const s = P(c.f.label); doc.text(s, x + 4, y + 2.7); x += doc.getTextWidth(s) + 10; } y += 7; };
     const tbl = (opts, x = X0, w = IW) => {
@@ -1266,16 +1287,21 @@ async function exportPdf() {
       const why = $('vEvent').querySelector('.why'); if (why) { para(why.textContent, 10, mute); y += 1; }
       const maxGap = Math.max(...V.res.map(r => r.gap), 1), nameW = 58, valW = 20, barW = IW - nameW - valW - 4;
       for (const r of V.res) {
+        doc.setFont('helvetica', r === V.win ? 'bold' : 'normal'); doc.setFontSize(10);
+        let ls = doc.splitTextToSize(P(r.c.f.label), nameW - 6);
+        if (ls.length > 2) ls = [ls[0], clip(ls.slice(1).join(' '), nameW - 6)];
+        const rh = ls.length > 1 ? 12.5 : 9.5, my = y + rh / 2; // row height, middle
+        if (y + rh > BOT - 2) page();
         doc.setDrawColor(...rule); doc.setLineWidth(0.15); doc.line(X0, y, X0 + IW, y);
         dot(X0 + 1.4, y + 4.6, r.c.f.slot, 1.5); doc.setFont('helvetica', r === V.win ? 'bold' : 'normal'); doc.setFontSize(10); doc.setTextColor(...ink);
-        doc.text(doc.splitTextToSize(P(r.c.f.label), nameW - 6)[0], X0 + 5, y + 5.8);
-        doc.setFillColor(...rule); doc.roundedRect(X0 + nameW, y + 3.4, barW, 2.8, 1, 1, 'F');
-        const bw = Math.max(0.01, r.gap / maxGap * barW); if (r.gap > 0.0005) { doc.setFillColor(...hex(slotHex(r.c.f.slot))); doc.roundedRect(X0 + nameW, y + 3.4, bw, 2.8, 1, 1, 'F'); }
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...ink); doc.text(gapText(r), X0 + IW, y + 5.8, { align: 'right' });
-        y += 9.5;
+        ls.forEach((l, k) => doc.text(l, X0 + 5, y + 5.8 + k * 4.2));
+        doc.setFillColor(...rule); doc.roundedRect(X0 + nameW, my - 1.4, barW, 2.8, 1, 1, 'F');
+        const bw = Math.max(0.01, r.gap / maxGap * barW); if (r.gap > 0.0005) { doc.setFillColor(...hex(slotHex(r.c.f.slot))); doc.roundedRect(X0 + nameW, my - 1.4, bw, 2.8, 1, 1, 'F'); }
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...ink); doc.text(gapText(r), X0 + IW, my + 1.2, { align: 'right' });
+        y += rh;
       }
       const cm = V.res.filter(r => r.c.f.comment);
-      if (cm.length) { y += 2; para(TX('Kommentare', 'Comments'), 10, ink, true); for (const r of cm) para(r.c.f.label + ': ' + r.c.f.comment, 9, ink); }
+      if (cm.length) { y += 2; if (y > BOT - 20) page(); para(TX('Kommentare', 'Comments'), 10, ink, true); for (const r of cm) para(r.c.f.label + ': ' + r.c.f.comment, 9, ink); }
       y += 2; para(MODEL_NOTE(), 8); y += 2;
       const PC = planCols(), bm = bestMarks(PC, V.res);
       tbl({ head: [['Session', ...PC.map(c => P(c.h))]], headSlots: [],
@@ -1330,7 +1356,7 @@ $('bLang').addEventListener('click', () => {
 // hooks for desktop.js (the desktop app's telemetry library); unused in the browser.
 // Language and formatting helpers are not here: desktop.js takes them from shared.js.
 const SL = window.SL = {
-  loadFiles, render, msg, applyLang, isLoaded, MAXF,
+  loadFiles, render, msg, applyLang, isLoaded, isStale, MAXF,
   ready: null, // promise: the stored session was restored (or there was none)
   get files() { return files; },
   onRender: null, openLibrary: null

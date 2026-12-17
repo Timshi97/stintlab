@@ -422,8 +422,10 @@ function metrics(p, S) {
   // tyre wear
   const wS = p.stintSel ? f.stints.filter(s => s.id === p.stintSel && s.wear) : f.stints.filter(s => s.wear);
   const wUse = wS.length ? wS : f.stints.filter(s => s.wear).slice(0, 1);
-  // remainZ: tread left per zone (12 values), missing in sessions saved before it was kept
-  if (wUse.length) m.wear = { perLap: CORNERS.map((_, i) => mean(wUse.map(s => s.wear.perLap[i]))), remain: wUse.at(-1).wear.remain, remainZ: wUse.at(-1).wear.remainZ || null, laps: Math.max(...wUse.map(s => s.laps)) };
+  // remainZ: tread left per zone (12 values), missing in sessions saved before it was kept.
+  // stint: where the tread left was measured; other: not in the counted stint (it had no measurement)
+  if (wUse.length) m.wear = { perLap: CORNERS.map((_, i) => mean(wUse.map(s => s.wear.perLap[i]))), remain: wUse.at(-1).wear.remain, remainZ: wUse.at(-1).wear.remainZ || null, laps: Math.max(...wUse.map(s => s.laps)),
+    stint: wUse.at(-1).id, other: !!p.stintSel && !wS.length };
   else if (f.tread && CORNERS.some(cn => f.tread[cn] < 99.5)) {
     const last = f.stints.at(-1);
     const L = last ? last.laps + 1 : 0;
@@ -683,10 +685,10 @@ function raceSim(car, ev) {
 //  2. all cars over the same distance – the most laps any car completes – ranked by the time at the
 //     flag, so pace, tyre wear and fuel burn over the stint, and the stops all count;
 //  3. too close to call: a gap within the measurement uncertainty of the pace (standard error of the
-//     counted laps × laps, both cars combined). Then the best driveability rank of that group wins, and
-//     among equal (or no) ranks the most consistent car. by: what decided ('rank' | 'sd').
+//     counted laps × laps, both cars combined). If all cars of that group are ranked, the best rank wins;
+//     among equal best ranks, or when a car of the group is not ranked, the most consistent car.
 function decide(entries) {
-  const res = entries.map(({ car, ev, rank }) => ({ c: car, ev, rank: rank > 0 ? rank : null, sim: raceSim(car, ev) })).filter(r => r.sim);
+  const res = entries.map(({ car, ev, rank }) => ({ c: car, ev, rank: Number.isInteger(rank) && rank > 0 ? rank : null, sim: raceSim(car, ev) })).filter(r => r.sim);
   if (!res.length) return null;
   const N = Math.max(...res.map(r => r.sim.laps));
   for (const r of res) {
@@ -697,11 +699,15 @@ function decide(entries) {
   const lead = res[0];
   for (const r of res) { r.gap = r.atN.time - lead.atN.time; r.tol = Math.sqrt(lead.unc ** 2 + r.unc ** 2); }
   const close = res.filter(r => r.gap <= r.tol);
-  const rk = r => r.rank ?? Infinity, better = (a, b) => rk(a) !== rk(b) ? rk(a) < rk(b) : a.c.sd < b.c.sd;
-  const win = close.length > 1 ? close.reduce((a, b) => better(b, a) ? b : a) : lead;
-  // the rank decided when the winner is ranked and every other close car is ranked worse (or not at all)
-  const by = close.length < 2 ? null : rk(win) < Infinity && close.every(r => r === win || rk(r) > rk(win)) ? 'rank' : 'sd';
-  return { res, win, lead, close: close.length > 1 ? close : null, by, laps: N };
+  if (close.length < 2) return { res, win: lead, lead, close: null, best: null, by: null, laps: N };
+  // The rank counts only when every close car is ranked (an unranked car is not "worse" than a ranked one).
+  // best = the close cars with the best rank; among them the smallest spread wins (the faster one on a tie).
+  // by: 'rank' = the rank alone decided, 'rank-sd' = equal best ranks, then the spread, 'sd' = the spread alone.
+  const ranked = close.every(r => r.rank), top = ranked ? Math.min(...close.map(r => r.rank)) : null;
+  const best = ranked ? close.filter(r => r.rank === top) : close;
+  const win = best.reduce((a, b) => b.c.sd < a.c.sd ? b : a);
+  const by = !ranked ? 'sd' : best.length === 1 ? 'rank' : 'rank-sd';
+  return { res, win, lead, close, best: by === 'rank-sd' ? best : null, by, laps: N };
 }
 
 const API = {
